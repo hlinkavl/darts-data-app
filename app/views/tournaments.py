@@ -228,7 +228,7 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
     if all_picks and all_picks[2] is not None:
         n, model, oom = all_picks
         score += (f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:4px'>All {events} backtested majors: "
-                  f"model {100 * model / n:.1f} %, Order of Merit {100 * oom / n:.1f} % of {n} matches.</div>")
+                  f"model {100 * model / n:.1f}&nbsp;%, Order of Merit {100 * oom / n:.1f}&nbsp;% of {n} matches.</div>")
 
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     cells = "".join(f"<div><div style='color:{ui.TEXT_2};font-size:0.78em'>{escape(k)}</div>"
@@ -269,40 +269,50 @@ def _starts(ev: dict) -> str:
 TITLE_TOP = 16  # title chances shown before "Show all"
 
 
-def _title_list(winners: pd.DataFrame, photos: dict, event_key: str) -> None:
-    """Every player's chance to win the title as a ranked list (ui.ranked_list): the top TITLE_TOP, the rest one tap
-    away. A tap on a player with a Performance Index opens the profile."""
-    winners = winners.sort_values("p_reach", ascending=False).reset_index(drop=True)
-    state = f"title_all_{event_key}"
-    show_all = st.session_state.get(state, False)
-    shown = winners if show_all else winners.head(TITLE_TOP)
-    top = float(winners["p_reach"].max()) or 1.0
-    profiles = set(data.current_pi()["player_name"])
-    rows = []
-    for i, r in enumerate(shown.itertuples(), start=1):
-        name = escape(r.player_name, quote=True)
-        seed = _seed(r.seed)
-        tap = f" data-open='{name}'" if r.player_name in profiles else ""
-        rows.append(f"<div class='row'{tap}><div class='rk'>{i}</div>"
-                    f"<div class='pl'>{_avatar(photos, r.player_name, 26)}<div class='nm'><div class='n'>{name}"
-                    f"{f'<span class=seed>{escape(seed)}</span>' if seed else ''}</div>"
-                    f"<div class='sub' style='margin-top:4px'>{ui.bar(r.p_reach / top)}</div></div></div>"
-                    f"<div class='w'>{ui.bar(r.p_reach / top)}</div><div class='num'>{ui.pct(r.p_reach, 1)}</div></div>")
-    # On a phone the bar goes under the name, so the name keeps the width.
-    html = (f"<div class='rl' style='--cols:24px minmax(0,1fr) minmax(70px,38%) 58px;--cols-phone:22px minmax(0,1fr) 56px'>"
-            f"<div class='row head'><div class='rk'>#</div><div>Player</div><div class='w'></div>"
-            f"<div class='num'>Title</div></div>"
-            f"{''.join(rows)}</div>")
-    opened = ui.ranked_list(html, key=f"title_list_{event_key}")
-    if opened:
-        st.session_state["open_player"] = opened
-        st.switch_page(st.session_state["pages"]["player"])
-    ui.show_all_button(state, f"title_list_{event_key}", len(winners), TITLE_TOP)
-
-
+ROW_PX = 40  # both lists use the same row height, so their rows line up side by side on a desktop
 ROUND_LABELS = {"First round": "R1", "Second round": "R2", "Third round": "R3", "Fourth round": "R4",
                 "Fifth round": "R5", "Quarter-finals": "QF", "Semi-finals": "SF", "Final": "F", "Winner": "Win"}
 PHONE_ROUNDS = 5  # round columns that fit a phone (the last ones)
+
+
+def _chances(preds: pd.DataFrame, mode: str) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Every player's chance to reach each round (one row per player, one column per round_order), best title
+    chance first (ties: the deeper run), and the rounds. During an event only the players still in the draw."""
+    rounds = preds[["round_order", "round_name"]].drop_duplicates().sort_values("round_order")
+    rounds = rounds[rounds["round_order"] > rounds["round_order"].min()]  # everybody reaches the first round
+    preds = preds.assign(seed=preds["seed"].map(lambda v: _seed(v).strip("()")))  # no NaN in the pivot index
+    wide = preds.pivot_table(index=["player_name", "seed", "source"], columns="round_order", values="p_reach").reset_index()
+    orders = rounds["round_order"].tolist()
+    wide = wide.sort_values(orders[::-1], ascending=False).reset_index(drop=True)
+    if mode == "live" and (wide[orders[-1]] > 0).any():
+        wide = wide[wide[orders[-1]] > 0].reset_index(drop=True)
+    return wide, rounds
+
+
+def _open_from(opened) -> None:
+    if opened:
+        st.session_state["open_player"] = opened
+        st.switch_page(st.session_state["pages"]["player"])
+
+
+def _title_list(shown: pd.DataFrame, title: int, top: float, photos: dict, event_key: str) -> None:
+    """The chance to win the title as a ranked list (ui.ranked_list); a tap on a player with a PI opens the profile."""
+    profiles = set(data.current_pi()["player_name"])
+    rows = []
+    for i, (_, r) in enumerate(shown.iterrows(), start=1):
+        name = escape(r["player_name"], quote=True)
+        seed = f"<span class='seed'>({escape(r['seed'])})</span>" if r["seed"] else ""
+        tap = f" data-open='{name}'" if r["player_name"] in profiles else ""
+        rows.append(f"<div class='row'{tap}><div class='rk'>{i}</div>"
+                    f"<div class='pl'>{_avatar(photos, r['player_name'], 26)}<div class='nm'><div class='n'>{name}{seed}</div>"
+                    f"<div class='sub' style='margin-top:4px'>{ui.bar(r[title] / top)}</div></div></div>"
+                    f"<div class='w'>{ui.bar(r[title] / top)}</div><div class='num'>{ui.pct(r[title], 1)}</div></div>")
+    # On a phone the bar goes under the name, so the name keeps the width.
+    html = (f"<div class='rl' style='--rh:{ROW_PX}px;--cols:24px minmax(0,1fr) minmax(60px,34%) 56px;"
+            f"--cols-phone:22px minmax(0,1fr) 56px'>"
+            f"<div class='row head'><div class='rk'>#</div><div>Player</div><div class='w'></div>"
+            f"<div class='num'>Title</div></div>{''.join(rows)}</div>")
+    _open_from(ui.ranked_list(html, key=f"title_list_{event_key}"))
 
 
 def _heat(p) -> str:
@@ -313,45 +323,54 @@ def _heat(p) -> str:
     return f"<div class='hc' style='background:rgba(57,135,229,{0.12 + 0.7 * p:.2f})'>{text}</div>"
 
 
-def _round_table(preds: pd.DataFrame, photos: dict, event_key: str) -> None:
-    """Every player's chance to reach each round as a heatmap list (ui.ranked_list): the top TITLE_TOP first, the
-    rest one tap away. A phone shows the last PHONE_ROUNDS rounds and surnames."""
-    rounds = preds[["round_order", "round_name"]].drop_duplicates().sort_values("round_order")
-    rounds = rounds[rounds["round_order"] > rounds["round_order"].min()]  # everybody reaches the first round
-    preds = preds.assign(seed=preds["seed"].map(lambda v: _seed(v).strip("()")))  # no NaN in the pivot index
-    wide = preds.pivot_table(index=["player_name", "seed", "source"], columns="round_order", values="p_reach").reset_index()
+def _round_table(shown: pd.DataFrame, rounds: pd.DataFrame, short: dict, event_key: str) -> None:
+    """The chance to reach each round before the title (the title list next to it has that) as a heatmap, in the
+    same order and row height as the title list, so a row reads across both. A phone shows the last PHONE_ROUNDS."""
+    rounds = rounds.iloc[:-1]
     orders = rounds["round_order"].tolist()
-    wide = wide.sort_values(orders[::-1], ascending=False).reset_index(drop=True)  # the title first, then deeper runs
-    state = f"rounds_all_{event_key}"
-    show_all = st.session_state.get(state, False)
-    shown = wide if show_all else wide.head(TITLE_TOP)
     phone_first = max(0, len(orders) - PHONE_ROUNDS)
-    hide = lambda i: " nw" if i < phone_first else ""  # noqa: E731
-    short = ui.surnames(wide["player_name"])
+    hide = lambda i: "nw" if i < phone_first else ""  # noqa: E731
     profiles = set(data.current_pi()["player_name"])
-    head = "".join(f"<div class='hc dim{hide(i)}' title='{escape(r.round_name, quote=True)}'>"
+    head = "".join(f"<div class='num {hide(i)}' style='text-align:center' title='{escape(r.round_name, quote=True)}'>"
                    f"{ROUND_LABELS.get(r.round_name, r.round_name[:3])}</div>" for i, r in enumerate(rounds.itertuples()))
     rows = []
     for i, (_, r) in enumerate(shown.iterrows(), start=1):
         name = r["player_name"]
         star = "<span class='dim'> *</span>" if r["source"] != "pi_model" else ""
-        seed = f"<span class='seed nw'>({escape(r['seed'])})</span>" if r["seed"] else ""
         tap = f" data-open='{escape(name, quote=True)}'" if name in profiles else ""
-        cells = "".join(f"<div class='{hide(j).strip()}'>{_heat(r[o])}</div>" for j, o in enumerate(orders))
+        cells = "".join(f"<div class='{hide(j)}'>{_heat(r[o])}</div>" for j, o in enumerate(orders))
         rows.append(f"<div class='row'{tap}><div class='rk'>{i}</div>"
-                    f"<div class='pl'><span class='nw'>{_avatar(photos, name, 24)}</span><div class='nm'><div class='n'>"
-                    f"<span class='nw'>{escape(name)}</span><span class='ph'>{escape(short.get(name, name))}</span>"
-                    f"{star}{seed}</div></div></div>{cells}</div>")
+                    f"<div class='nm'><div class='n' style='font-weight:500'>{escape(short.get(name, name))}{star}</div></div>"
+                    f"{cells}</div>")
     n, k = len(orders), min(len(orders), PHONE_ROUNDS)
-    html = (f"<div class='rl' style='max-width:{260 + 56 * n}px;--cols:24px minmax(150px,1fr) repeat({n},50px);"
-            f"--cols-phone:20px minmax(0,1fr) repeat({k},40px);--gap-phone:4px'>"
+    html = (f"<div class='rl' style='--rh:{ROW_PX}px;--cols:24px minmax(80px,1fr) repeat({n},minmax(34px,44px));"
+            f"--gap:6px;--cols-phone:20px minmax(0,1fr) repeat({k},40px);--gap-phone:4px'>"
             f"<div class='row head'><div class='rk'>#</div><div>Player</div>{head}</div>{''.join(rows)}</div>")
-    opened = ui.ranked_list(html, key=f"rounds_list_{event_key}")
-    if opened:
-        st.session_state["open_player"] = opened
-        st.switch_page(st.session_state["pages"]["player"])
-    ui.show_all_button(state, f"rounds_list_{event_key}", len(wide), TITLE_TOP)
-    notes = "Chance to reach each round, in %. Win = the title."
+    _open_from(ui.ranked_list(html, key=f"rounds_list_{event_key}"))
+
+
+def _chance_lists(preds: pd.DataFrame, mode: str, photos: dict, event_key: str) -> None:
+    """Title chances and round by round side by side on a desktop (stacked on a phone), the same players in the same
+    order; one button shows all players in both."""
+    wide, rounds = _chances(preds, mode)
+    if wide.empty:
+        return
+    state = f"chances_all_{event_key}"
+    shown = wide if st.session_state.get(state, False) else wide.head(TITLE_TOP)
+    title = rounds["round_order"].iloc[-1]
+    top = float(wide[title].max()) or 1.0
+    left, right = st.columns(2, gap="large")
+    with left:
+        st.subheader("Chance to win the title")
+        _title_list(shown, title, top, photos, event_key)
+    with right:
+        st.subheader("Round by round")
+        _round_table(shown, rounds, ui.surnames(wide["player_name"]), event_key)
+    ui.show_all_button(state, f"title_list_{event_key}", len(wide), TITLE_TOP)
+    notes = "Round by round: the chance to reach each round, in %."
+    out = preds.loc[preds["round_name"] == "Winner", "player_name"].nunique() - len(wide)
+    if mode == "live" and out > 0:
+        notes += f" Players still in the draw; {out} are already out."
     if (wide["source"] != "pi_model").any():
         notes += " * Not in the top 150: strength estimated from Elo, or a default without data."
     st.caption(notes)
@@ -730,25 +749,17 @@ def render() -> None:
             pr = preds[(preds["wiki_title"] == ev["title"]) & (preds["mode"] == ev["mode"])]
             dm = data.table("tournament_draw_matches")
             draw = dm[(dm["wiki_title"] == ev["title"]) & (dm["mode"] == ev["mode"])]
-            _header(ev, pr, draw, cal)
             photos = _photos()
-            left, right = st.columns([3, 2], gap="large")
-            with left:
-                st.subheader("Chance to win the title")
-                winners = pr[pr["round_name"] == "Winner"]
-                # during an event the players already out have 0 %; before it nobody is out
-                alive = winners[winners["p_reach"] > 0] if ev["mode"] == "live" else winners
-                _title_list(alive if len(alive) else winners, photos, f"{ev['title']}_{ev['mode']}")
-                if 0 < len(alive) < len(winners):
-                    st.caption(f"Players still in the draw; {len(winners) - len(alive)} are already out.")
-            with right:
+            # The model first: its card next to the surprises, the chances, then the draw and match by match.
+            card, side = st.columns(2, gap="large")
+            with card:
+                _header(ev, pr, draw, cal)
+            with side:
                 if ev["mode"] == "backtest":
                     _beat_the_odds(pr, draw, photos)
                 else:
                     _on_the_rise(pr, draw, ev["mode"], photos)
-            # The model first: title chances, then every round's chances, then the draw and match by match.
-            st.subheader("Round by round")
-            _round_table(pr, photos, f"{ev['title']}_{ev['mode']}")
+            _chance_lists(pr, ev["mode"], photos, f"{ev['title']}_{ev['mode']}")
             if draw.empty:
                 st.info("The draw is not published yet.")
             else:

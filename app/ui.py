@@ -283,11 +283,11 @@ def sidebar_status(status: dict) -> str:
 LIST_CSS = f"""
 .rl {{font-size:14px;color:{TEXT}}}
 .row {{display:grid;grid-template-columns:var(--cols);align-items:center;gap:var(--gap,10px);padding:6px 8px;
-       border-bottom:1px solid {GRID};min-height:34px}}
+       border-bottom:1px solid {GRID};min-height:var(--rh,34px);box-sizing:border-box}}
 .row[data-open] {{cursor:pointer}}
 .row[data-open]:hover {{background:#242423}}
 .row.hl {{background:rgba(57,135,229,0.22)}}
-.head {{color:{TEXT_2};font-size:12px;min-height:0;padding-top:2px;padding-bottom:6px}}
+.head {{color:{TEXT_2};font-size:12px;min-height:0;height:26px;padding-top:2px;padding-bottom:6px}}
 .rk {{color:{TEXT_2};text-align:right;font-variant-numeric:tabular-nums}}
 .pl {{display:flex;align-items:center;gap:8px;min-width:0}}
 .pl > img, .pl > span {{margin:0 !important}}
@@ -299,7 +299,7 @@ LIST_CSS = f"""
 .up {{color:{POSITIVE}}} .down {{color:{NEGATIVE}}} .dim {{color:{TEXT_2}}}
 .bar {{height:6px;border-radius:3px;background:{GRID};overflow:hidden}}
 .bar i {{display:block;height:100%;border-radius:3px;background:{SERIES[0]}}}
-.hc {{text-align:center;border-radius:4px;padding:5px 0;font-size:12.5px;font-variant-numeric:tabular-nums}}
+.hc {{text-align:center;border-radius:4px;padding:4px 0;font-size:12.5px;line-height:1.4;font-variant-numeric:tabular-nums}}
 .ph {{display:none}}
 @media (max-width: 640px) {{ .ph {{display:inline}} }}
 .pi .v {{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:3px}}
