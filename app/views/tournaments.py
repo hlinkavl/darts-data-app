@@ -206,20 +206,63 @@ def _title_list(winners: pd.DataFrame, photos: dict, event_key: str) -> None:
         st.button(label, key=f"title_more_{event_key}", on_click=lambda: st.session_state.update({state: not show_all}))
 
 
-def _round_table(preds: pd.DataFrame) -> None:
+ROUND_LABELS = {"First round": "R1", "Second round": "R2", "Third round": "R3", "Fourth round": "R4",
+                "Fifth round": "R5", "Quarter-finals": "QF", "Semi-finals": "SF", "Final": "F", "Winner": "Win"}
+PHONE_ROUNDS = 5  # round columns that fit a phone (the last ones)
+
+
+def _heat(p) -> str:
+    """A cell of the round-by-round heatmap: the chance in %, the bluer the likelier."""
+    if p is None or pd.isna(p) or p <= 0:
+        return "<div class='hc dim'>–</div>"
+    text = "<1" if p < 0.005 else f"{100 * p:.0f}"
+    return f"<div class='hc' style='background:rgba(57,135,229,{0.12 + 0.7 * p:.2f})'>{text}</div>"
+
+
+def _round_table(preds: pd.DataFrame, photos: dict, event_key: str) -> None:
+    """Every player's chance to reach each round as a heatmap list (ui.ranked_list): the top TITLE_TOP first, the
+    rest one tap away. A phone shows the last PHONE_ROUNDS rounds and surnames."""
     rounds = preds[["round_order", "round_name"]].drop_duplicates().sort_values("round_order")
-    preds = preds.assign(seed=preds["seed"].map(lambda s: _seed(s).strip("()")))
+    rounds = rounds[rounds["round_order"] > rounds["round_order"].min()]  # everybody reaches the first round
+    preds = preds.assign(seed=preds["seed"].map(lambda v: _seed(v).strip("()")))  # no NaN in the pivot index
     wide = preds.pivot_table(index=["player_name", "seed", "source"], columns="round_order", values="p_reach").reset_index()
-    labels = {r.round_order: ("Title" if r.round_name == "Winner" else f"Reach {r.round_name}") for r in rounds.itertuples()}
-    first = rounds["round_order"].min()
-    wide = wide.drop(columns=[first]).rename(columns=labels).sort_values(labels[rounds["round_order"].max()], ascending=False)
-    cols = [labels[o] for o in rounds["round_order"] if o != first]
-    st.dataframe(
-        wide[["player_name", "seed"] + cols + ["source"]], hide_index=True, width="stretch", height=420,
-        column_config={"player_name": "Player", "seed": "Seed",
-                       "source": st.column_config.TextColumn("Strength from", help="pi_model = Performance Index; "
-                                                             "elo_estimate = untracked player, estimated from Elo; fallback = no data"),
-                       **{c: st.column_config.ProgressColumn(c, min_value=0.0, max_value=1.0, format="percent") for c in cols}})
+    orders = rounds["round_order"].tolist()
+    wide = wide.sort_values(orders[::-1], ascending=False).reset_index(drop=True)  # the title first, then deeper runs
+    state = f"rounds_all_{event_key}"
+    show_all = st.session_state.get(state, False)
+    shown = wide if show_all else wide.head(TITLE_TOP)
+    phone_first = max(0, len(orders) - PHONE_ROUNDS)
+    hide = lambda i: " nw" if i < phone_first else ""  # noqa: E731
+    short = ui.surnames(wide["player_name"])
+    profiles = set(data.current_pi()["player_name"])
+    head = "".join(f"<div class='hc dim{hide(i)}' title='{escape(r.round_name, quote=True)}'>"
+                   f"{ROUND_LABELS.get(r.round_name, r.round_name[:3])}</div>" for i, r in enumerate(rounds.itertuples()))
+    rows = []
+    for i, (_, r) in enumerate(shown.iterrows(), start=1):
+        name = r["player_name"]
+        star = "<span class='dim'> *</span>" if r["source"] != "pi_model" else ""
+        seed = f"<span class='seed nw'>({escape(r['seed'])})</span>" if r["seed"] else ""
+        tap = f" data-open='{escape(name, quote=True)}'" if name in profiles else ""
+        cells = "".join(f"<div class='{hide(j).strip()}'>{_heat(r[o])}</div>" for j, o in enumerate(orders))
+        rows.append(f"<div class='row'{tap}><div class='rk'>{i}</div>"
+                    f"<div class='pl'><span class='nw'>{_avatar(photos, name, 24)}</span><div class='nm'><div class='n'>"
+                    f"<span class='nw'>{escape(name)}</span><span class='ph'>{escape(short.get(name, name))}</span>"
+                    f"{star}{seed}</div></div></div>{cells}</div>")
+    n, k = len(orders), min(len(orders), PHONE_ROUNDS)
+    html = (f"<div class='rl' style='max-width:{260 + 56 * n}px;--cols:24px minmax(150px,1fr) repeat({n},50px);"
+            f"--cols-phone:20px minmax(0,1fr) repeat({k},40px);--gap-phone:4px'>"
+            f"<div class='row head'><div class='rk'>#</div><div>Player</div>{head}</div>{''.join(rows)}</div>")
+    opened = ui.ranked_list(html, key=f"rounds_list_{event_key}")
+    if opened:
+        st.session_state["open_player"] = opened
+        st.switch_page(st.session_state["pages"]["player"])
+    if len(wide) > TITLE_TOP:
+        label = f"Show top {TITLE_TOP}" if show_all else f"Show all {len(wide)} players"
+        st.button(label, key=f"rounds_more_{event_key}", on_click=lambda: st.session_state.update({state: not show_all}))
+    notes = "Chance to reach each round, in %. Win = the title."
+    if (wide["source"] != "pi_model").any():
+        notes += " * Not in the top 150: strength estimated from Elo, or a default without data."
+    st.caption(notes)
 
 
 def _momentum(as_of) -> pd.DataFrame:
@@ -617,7 +660,7 @@ def render() -> None:
                 late = draw["round_order"].nunique() > BRACKET_ROUNDS
                 st.subheader("Road to the final" if late else "The draw")
                 _bracket(draw, pr)
-            with st.expander("Round by round: every player's chance to reach each round"):
-                _round_table(pr)
+            st.subheader("Round by round")
+            _round_table(pr, photos, f"{ev['title']}_{ev['mode']}")
     with tab_season:
         _season(cal)
