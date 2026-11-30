@@ -113,9 +113,8 @@ def render() -> None:
     opened = ui.ranked_list(_board_html(shown, first, second, pick, photos), key="lb_list", scroll=scroll)
     if opened:
         _open_profile(opened)
-    if len(board) > TOP_ROWS and not pick:
-        label = f"Show top {TOP_ROWS}" if show_all else f"Show all {len(board)} players"
-        st.button(label, key="lb_more", on_click=lambda: st.session_state.update(lb_all=not show_all))
+    if not pick:
+        ui.show_all_button("lb_all", "lb_list", len(board), TOP_ROWS)
     st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
     top = pi.sort_values("rank")["pi"].tolist()
     if len(top) >= 20:

@@ -4,6 +4,7 @@ import math
 
 import pandas as pd
 import plotly.graph_objects as go
+import streamlit as st
 from streamlit.components.v2 import component
 
 # Dark surface and text (dataviz reference palette, dark mode)
@@ -319,6 +320,12 @@ export default function(component) {
   root.querySelectorAll('[data-open]').forEach((row) => {
     row.onclick = () => setTriggerValue('open', row.dataset.open);
   });
+  if (data.top) {  // the list was just collapsed: back to its first row instead of far below it
+    // The clicked button keeps the focus, and Streamlit scrolls back to it when the run ends: drop the focus.
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    root.style.scrollMarginTop = '130px';  // room for the top bar and the list's heading
+    root.scrollIntoView({ block: 'start' });
+  }
   if (data.scroll) {
     const hl = root.querySelector('.hl');
     if (hl) hl.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -334,7 +341,23 @@ def ranked_list(html: str, key: str, scroll: bool = False) -> str | None:
     global _ranked_list
     if _ranked_list is None:
         _ranked_list = component("ranked_list", css=LIST_CSS, js=LIST_JS)
-    return _ranked_list(data={"html": html, "scroll": scroll}, key=key, on_open_change=lambda: None).open
+    top = st.session_state.pop(f"{key}_top", False)  # set by show_all_button when the list is collapsed
+    return _ranked_list(data={"html": html, "scroll": scroll, "top": top}, key=key, on_open_change=lambda: None).open
+
+
+def show_all_button(state: str, list_key: str, total: int, top_n: int) -> None:
+    """'Show all n players' / 'Show top n' under a ranked list; collapsing scrolls back to the list's first row
+    (otherwise the page stays at the same height and ends up far below the shortened list)."""
+    if total <= top_n:
+        return
+    show_all = st.session_state.get(state, False)
+
+    def toggle() -> None:
+        st.session_state[state] = not show_all
+        if show_all:
+            st.session_state[f"{list_key}_top"] = True
+
+    st.button(f"Show top {top_n}" if show_all else f"Show all {total} players", key=f"{state}_button", on_click=toggle)
 
 
 def bar(share: float) -> str:

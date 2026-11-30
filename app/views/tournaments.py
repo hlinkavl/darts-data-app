@@ -201,9 +201,7 @@ def _title_list(winners: pd.DataFrame, photos: dict, event_key: str) -> None:
     if opened:
         st.session_state["open_player"] = opened
         st.switch_page(st.session_state["pages"]["player"])
-    if len(winners) > TITLE_TOP:
-        label = f"Show top {TITLE_TOP}" if show_all else f"Show all {len(winners)} players"
-        st.button(label, key=f"title_more_{event_key}", on_click=lambda: st.session_state.update({state: not show_all}))
+    ui.show_all_button(state, f"title_list_{event_key}", len(winners), TITLE_TOP)
 
 
 ROUND_LABELS = {"First round": "R1", "Second round": "R2", "Third round": "R3", "Fourth round": "R4",
@@ -256,9 +254,7 @@ def _round_table(preds: pd.DataFrame, photos: dict, event_key: str) -> None:
     if opened:
         st.session_state["open_player"] = opened
         st.switch_page(st.session_state["pages"]["player"])
-    if len(wide) > TITLE_TOP:
-        label = f"Show top {TITLE_TOP}" if show_all else f"Show all {len(wide)} players"
-        st.button(label, key=f"rounds_more_{event_key}", on_click=lambda: st.session_state.update({state: not show_all}))
+    ui.show_all_button(state, f"rounds_list_{event_key}", len(wide), TITLE_TOP)
     notes = "Chance to reach each round, in %. Win = the title."
     if (wide["source"] != "pi_model").any():
         notes += " * Not in the top 150: strength estimated from Elo, or a default without data."
