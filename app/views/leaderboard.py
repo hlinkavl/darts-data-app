@@ -39,10 +39,10 @@ def _board_html(board: pd.DataFrame, first: str, second: str, mark, photos: dict
         return f"<div class='num {'up' if v > 0 else 'down'}'>{'▲' if v > 0 else '▼'}{abs(v):.2f}</div>"
 
     head = (f"<div class='row head'><div class='rk'>#</div><div>Player</div><div class='num w'>{other}</div>"
-            f"<div class='num'>PI</div><div class='num' title='PI change since last month'>±</div>"
-            f"<div class='num w' title='{escape(ui.EFFECTIVE_AVERAGE_HELP, quote=True)}'>Eff. avg</div>"
-            f"<div class='num w' title='3-dart average over the last 20 matches on majors'>Avg L20</div>"
-            f"<div class='num w' title='Average of the last 3 major matches minus the last 20'>Form</div></div>")
+            f"<div class='num'>PI</div><div class='num'>±</div>"
+            f"<div class='num w'>Eff. avg</div>"
+            f"<div class='num w'>Avg L20</div>"
+            f"<div class='num w'>Form</div></div>")
     rows = []
     for r in board.itertuples():
         name = escape(r.player_name, quote=True)
@@ -115,7 +115,9 @@ def render() -> None:
         _open_profile(opened)
     if not pick:
         ui.show_all_button("lb_all", "lb_list", len(board), TOP_ROWS)
-    st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
+    st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else "")
+               + " ± = PI change since last month. On a wider screen also: Eff. avg = the whole strength as one 3-dart "
+               "average; Avg L20 = average over the last 20 major matches; Form = last 3 major matches minus the last 20.")
     top = pi.sort_values("rank")["pi"].tolist()
     if len(top) >= 20:
         st.caption(f"A gap in PI is a head-to-head chance: #1 vs #2 ({top[0]:.2f} vs {top[1]:.2f}) is "

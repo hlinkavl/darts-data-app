@@ -152,8 +152,7 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-OOM_PICK_HELP = ("Order of Merit: the higher-ranked player before the event. Model: the player with the higher "
-                 "pre-match chance. Same matches for both, walkovers left out.")
+OOM_PICK_HELP = ("Model: the higher pre-match chance. Order of Merit: the higher-ranked player before the event.")
 
 
 def _bar_rows(rows: list[tuple[str, float, int]]) -> str:
@@ -177,8 +176,7 @@ def _bar_rows(rows: list[tuple[str, float, int]]) -> str:
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
     """How often the pre-match pick won: the model against the Order of Merit as bars, the better one green; then the
     same over all backtested majors in one line."""
-    label = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px' title='{OOM_PICK_HELP}'>"
-             f"Pre-match favourite won ⓘ</div>")
+    label = f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Pre-match favourite won</div>"
     if not picks:
         body = (f"<div style='color:{ui.TEXT_2};font-size:0.85em'>Model vs Order of Merit appears once the first "
                 "matches are played.</div>")
@@ -193,6 +191,8 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
                     else f"{100 * v / an:.1f}&nbsp;%")
         body += (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:8px'>All {events} majors: "
                  f"model {val(am, am >= ao)} · Order of Merit {val(ao, ao > am)}</div>")
+    # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
+    body += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>{OOM_PICK_HELP}</div>"
     return label + body
 
 
@@ -307,7 +307,7 @@ def _round_table(shown: pd.DataFrame, rounds: pd.DataFrame, short: dict, event_k
     phone_first = max(0, len(orders) - PHONE_ROUNDS)
     hide = lambda i: "nw" if i < phone_first else ""  # noqa: E731
     profiles = set(data.current_pi()["player_name"])
-    head = "".join(f"<div class='num {hide(i)}' style='text-align:center' title='{escape(r.round_name, quote=True)}'>"
+    head = "".join(f"<div class='num {hide(i)}' style='text-align:center'>"
                    f"{ROUND_LABELS.get(r.round_name, r.round_name[:3])}</div>" for i, r in enumerate(rounds.itertuples()))
     rows = []
     for i, (_, r) in enumerate(shown.iterrows(), start=1):
@@ -343,7 +343,7 @@ def _chance_lists(preds: pd.DataFrame, mode: str, photos: dict, event_key: str) 
         st.subheader("Round by round")
         _round_table(shown, rounds, ui.surnames(wide["player_name"]), event_key)
     ui.show_all_button(state, f"title_list_{event_key}", len(wide), TITLE_TOP)
-    notes = "Round by round: the chance to reach each round, in %."
+    notes = "Round by round: the chance to reach each round, in % (R2 = second round, QF, SF, F = final)."
     out = preds.loc[preds["round_name"] == "Winner", "player_name"].nunique() - len(wide)
     if mode == "live" and out > 0:
         notes += f" Players still in the draw; {out} are already out."
@@ -680,7 +680,6 @@ def _season(cal: pd.DataFrame) -> None:
     rows["Dates"] = [f"{pd.Timestamp(s):%d %b} – {pd.Timestamp(e):%d %b %Y}" if pd.notna(s) and pd.notna(e)
                      else (f"{pd.Timestamp(e):%d %b %Y}" if pd.notna(e) else "–") for s, e in zip(rows.start_date, rows.end_date)]
     rows["Winner"] = [f"{w} ({ui.num(a, 2)})" if w and pd.notna(a) else (w or "–") for w, a in zip(rows.winner_name, rows.winner_avg)]
-    rows["Predictions"] = rows["has_draw"].map({True: "✓ draw available", False: ""})
     rows["Predictions"] = rows["has_draw"].map({True: "✓ draw", False: ""})
     st.dataframe(rows[["tournament_name", "Dates", "Status", "Winner", "Predictions"]].rename(columns={"tournament_name": "Major"}),
                  hide_index=True, width="stretch",
@@ -688,8 +687,8 @@ def _season(cal: pd.DataFrame) -> None:
                                 "Dates": st.column_config.TextColumn("Dates", width=150),
                                 "Status": st.column_config.TextColumn("Status", width=125),
                                 "Winner": st.column_config.TextColumn("Winner", width=270),
-                                "Predictions": st.column_config.TextColumn("Predictions", width=95,
-                                                                           help="✓ draw = title chances and bracket available")})
+                                "Predictions": st.column_config.TextColumn("Predictions", width=95)})
+    st.caption("✓ draw = title chances and the bracket are available.")
 
 
 def render() -> None:
