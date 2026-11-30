@@ -156,29 +156,27 @@ OOM_PICK_HELP = ("Order of Merit: the higher-ranked player before the event. Mod
                  "pre-match chance. Same matches for both, walkovers left out.")
 
 
-def _delta(points: float) -> str:
-    """The model against the Order of Merit in percentage points: a green up or a red down arrow."""
-    if abs(points) < 0.05:
-        return f"<span style='color:{ui.TEXT_2}'>= same</span>"
-    color, arrow = (ui.WIN, "▲") if points > 0 else (ui.LOSS, "▼")
-    return f"<span style='color:{color};font-weight:700;white-space:nowrap'>{arrow} {abs(points):.1f} pts</span>"
-
-
-def _tile(label: str, hits: float, n: int, color: str, extra: str = "") -> str:
-    share = hits / n
-    return (f"<div style='flex:1 1 0;min-width:0;background:#222221;border-radius:10px;padding:10px 12px'>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.78em;white-space:nowrap'>{label}</div>"
-            f"<div style='display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:2px'>"
-            f"<b style='font-size:1.8em;color:{ui.TEXT};font-variant-numeric:tabular-nums'>{100 * share:.0f}&nbsp;%</b>"
-            f"<span style='font-size:0.8em'>{extra}</span></div>"
-            f"<div style='height:6px;border-radius:3px;background:{ui.GRID};overflow:hidden;margin:6px 0 4px'>"
-            f"<div style='width:{100 * share:.1f}%;height:100%;background:{color};border-radius:3px'></div></div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.75em'>{hits:g} of {n} matches</div></div>")
+def _bar_rows(rows: list[tuple[str, float, int]]) -> str:
+    """The model and the Order of Merit as two bars: the better one green with its number in bold, the other grey."""
+    best = max(h / n for _, h, n in rows)
+    grid = "display:grid;grid-template-columns:auto minmax(50px,1fr) auto auto;gap:6px 10px;align-items:center"
+    cells = ""
+    for label, hits, n in rows:
+        share, top = hits / n, len(rows) > 1 and abs(hits / n - best) < 1e-9
+        color = ui.WIN if top else "#6f6e69"
+        cells += (f"<div style='color:{ui.TEXT if top else ui.TEXT_2};font-size:0.85em;white-space:nowrap'>{label}</div>"
+                  f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
+                  f"<div style='width:{100 * share:.1f}%;height:100%;background:{color};border-radius:4px'></div></div>"
+                  f"<div style='font-size:0.9em;font-weight:{700 if top else 400};color:{ui.TEXT if top else ui.TEXT_2};"
+                  f"font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap'>{100 * share:.0f}&nbsp;%</div>"
+                  f"<div style='font-size:0.75em;color:{ui.TEXT_2};font-variant-numeric:tabular-nums;white-space:nowrap'>"
+                  f"{hits:g}/{n}</div>")
+    return f"<div style='{grid}'>{cells}</div>"
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
-    """Two tiles, the model and the Order of Merit: how often its pre-match pick won, the model's lead or gap as an
-    arrow; under them the same over all backtested majors."""
+    """How often the pre-match pick won: the model against the Order of Merit as bars, the better one green; then the
+    same over all backtested majors in one line."""
     label = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px' title='{OOM_PICK_HELP}'>"
              f"Pre-match favourite won ⓘ</div>")
     if not picks:
@@ -186,14 +184,15 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
                 "matches are played.</div>")
     else:
         n, model, oom = picks
-        extra = _delta(100 * (model - oom) / n) if oom is not None else ""
-        body = ("<div style='display:flex;gap:10px'>" + _tile("Model (PI)", model, n, ui.SERIES[0], extra)
-                + (_tile("Order of Merit", oom, n, ui.TEXT_2) if oom is not None else "") + "</div>")
+        body = _bar_rows([("Model (PI)", model, n)] + ([("Order of Merit", oom, n)] if oom is not None else []))
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
-        body += (f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:8px'>All {events} backtested majors: "
-                 f"model <b style='color:{ui.TEXT}'>{100 * am / an:.1f}&nbsp;%</b>, Order of Merit "
-                 f"{100 * ao / an:.1f}&nbsp;% · {_delta(100 * (am - ao) / an)}</div>")
+
+        def val(v, best):
+            return (f"<b style='color:{ui.WIN}'>{100 * v / an:.1f}&nbsp;%</b>" if best
+                    else f"{100 * v / an:.1f}&nbsp;%")
+        body += (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:8px'>All {events} majors: "
+                 f"model {val(am, am >= ao)} · Order of Merit {val(ao, ao > am)}</div>")
     return label + body
 
 
@@ -204,8 +203,8 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
     if mode == "backtest":
         champion = _name(draw.loc[draw["round_order"] == draw["round_order"].max(), "winner"].iloc[0]) if len(draw) else None
         avg = cal.loc[cal["wiki_title"] == ev["title"], "winner_avg"]
-        side = ("Champion", f"🏆 {champion}" if champion else "–",
-                f"{avg.iloc[0]:.1f} avg in the final" if len(avg) and pd.notna(avg.iloc[0]) else "")
+        side = ("", f"🏆 {champion}" if champion else "–",
+                f"final avg {avg.iloc[0]:.1f}" if len(avg) and pd.notna(avg.iloc[0]) else "")
     elif mode == "live":
         side = ("Stage", _stage(draw), "")
     else:
@@ -225,7 +224,8 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         f"<span style='color:{DATE_COLOR};font-size:0.9em'>{escape(ev['dates'])}</span>"
         f"<span style='background:{bg};color:{fg};border-radius:999px;padding:2px 12px;font-size:0.8em;"
         f"font-weight:600;white-space:nowrap'>{label}</span></div>"
-        f"<div style='margin-top:6px;font-size:0.92em'><span style='color:{ui.TEXT_2}'>{escape(k)}:</span> "
+        f"<div style='margin-top:6px;font-size:0.92em'>"
+        + (f"<span style='color:{ui.TEXT_2}'>{escape(k)}:</span> " if k else "") +
         f"<b style='color:{ui.TEXT}'>{escape(v)}</b>"
         + (f"<span style='color:{ui.TEXT_2}'> · {escape(sub)}</span>" if sub else "") + "</div>"
         f"<div style='border-top:1px solid {ui.GRID};margin-top:12px;padding-top:12px'>{compare}</div></div>",
