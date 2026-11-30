@@ -154,6 +154,17 @@ def benchmark(bench: pd.DataFrame | None) -> list[Check]:
     return out or [Check("model", "beats PDC ranking", YELLOW, "not computed", "No walk-forward result found.")]
 
 
+def unique_rows(duplicates: dict[str, int]) -> Check:
+    """Tables the app reads must have one row per key (e.g. one PI per player and date): duplicates are red."""
+    bad = {t: n for t, n in duplicates.items() if n}
+    if not bad:
+        return Check("data", "unique rows", GREEN, "no duplicates", "Every checked table has one row per key: "
+                     + ", ".join(duplicates) + ".")
+    return Check("data", "unique rows", RED, f"{sum(bad.values())} duplicate rows",
+                 "Duplicate rows in " + ", ".join(f"{t} ({n})" for t, n in bad.items()) + ": the app would list players twice.",
+                 FIX_CODE)
+
+
 def report(checks: list[Check]) -> pd.DataFrame:
     df = pd.DataFrame([asdict(c) for c in checks])
     df["severity"] = df["status"].map(ORDER)

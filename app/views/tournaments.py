@@ -3,7 +3,6 @@
 from html import escape
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 import data
@@ -171,32 +170,40 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
 
 # ------------------------------------------------------------------------------------------- predictions
 
-def _title_chart(winners: pd.DataFrame) -> go.Figure:
-    top = winners.nlargest(16, "p_reach").sort_values("p_reach")
-    fig = go.Figure(go.Bar(
-        x=top["p_reach"], y=top["player_name"], orientation="h", marker=dict(color=ui.SERIES[0], line=dict(color=ui.SURFACE, width=2)),
-        text=[ui.pct(v, 1) for v in top["p_reach"]], textposition="outside", textfont=dict(color=ui.TEXT_2),
-        hovertemplate="%{y}: %{x:.1%} to win the title<extra></extra>", cliponaxis=False))
-    fig = ui.layout(fig, height=60 + 28 * len(top), xaxis=dict(tickformat=".0%", title="chance to win the title",
-                                                                range=[0, top["p_reach"].max() * 1.22]))
-    fig.update_traces(cliponaxis=True)
-    return fig
+TITLE_TOP = 16  # title chances shown before "Show all"
 
 
-def _all_title_chances(preds: pd.DataFrame) -> None:
-    """Every player's title chance (the chart shows the top 16)."""
-    winners = preds[preds["round_name"] == "Winner"].sort_values("p_reach", ascending=False)
-    if len(winners) <= 16:
-        return
-    with st.expander(f"All {len(winners)} players"):
-        table = winners.assign(seed=winners["seed"].map(lambda v: _seed(v).strip("()")),
-                               rank=range(1, len(winners) + 1))[["rank", "player_name", "seed", "p_reach"]]
-        st.dataframe(table, hide_index=True, width="stretch", height=min(36 + 35 * len(table), 420),
-                     column_config={"rank": st.column_config.NumberColumn("#", width=40), "player_name": "Player",
-                                    "seed": st.column_config.TextColumn("Seed", width=60),
-                                    "p_reach": st.column_config.ProgressColumn("Chance to win the title", min_value=0.0,
-                                                                               max_value=float(table["p_reach"].max()),
-                                                                               format="percent")})
+def _title_list(winners: pd.DataFrame, photos: dict, event_key: str) -> None:
+    """Every player's chance to win the title as a ranked list (ui.ranked_list): the top TITLE_TOP, the rest one tap
+    away. A tap on a player with a Performance Index opens the profile."""
+    winners = winners.sort_values("p_reach", ascending=False).reset_index(drop=True)
+    state = f"title_all_{event_key}"
+    show_all = st.session_state.get(state, False)
+    shown = winners if show_all else winners.head(TITLE_TOP)
+    top = float(winners["p_reach"].max()) or 1.0
+    profiles = set(data.current_pi()["player_name"])
+    rows = []
+    for i, r in enumerate(shown.itertuples(), start=1):
+        name = escape(r.player_name, quote=True)
+        seed = _seed(r.seed)
+        tap = f" data-open='{name}'" if r.player_name in profiles else ""
+        rows.append(f"<div class='row'{tap}><div class='rk'>{i}</div>"
+                    f"<div class='pl'>{_avatar(photos, r.player_name, 26)}<div class='nm'><div class='n'>{name}"
+                    f"{f'<span class=seed>{escape(seed)}</span>' if seed else ''}</div>"
+                    f"<div class='sub' style='margin-top:4px'>{ui.bar(r.p_reach / top)}</div></div></div>"
+                    f"<div class='w'>{ui.bar(r.p_reach / top)}</div><div class='num'>{ui.pct(r.p_reach, 1)}</div></div>")
+    # On a phone the bar goes under the name, so the name keeps the width.
+    html = (f"<div class='rl' style='--cols:24px minmax(0,1fr) minmax(70px,38%) 58px;--cols-phone:22px minmax(0,1fr) 56px'>"
+            f"<div class='row head'><div class='rk'>#</div><div>Player</div><div class='w'></div>"
+            f"<div class='num'>Title</div></div>"
+            f"{''.join(rows)}</div>")
+    opened = ui.ranked_list(html, key=f"title_list_{event_key}")
+    if opened:
+        st.session_state["open_player"] = opened
+        st.switch_page(st.session_state["pages"]["player"])
+    if len(winners) > TITLE_TOP:
+        label = f"Show top {TITLE_TOP}" if show_all else f"Show all {len(winners)} players"
+        st.button(label, key=f"title_more_{event_key}", on_click=lambda: st.session_state.update({state: not show_all}))
 
 
 def _round_table(preds: pd.DataFrame) -> None:
@@ -594,11 +601,9 @@ def render() -> None:
                 winners = pr[pr["round_name"] == "Winner"]
                 # during an event the players already out have 0 %; before it nobody is out
                 alive = winners[winners["p_reach"] > 0] if ev["mode"] == "live" else winners
-                st.plotly_chart(_title_chart(alive if len(alive) else winners), width="stretch",
-                                config={"displayModeBar": False})
+                _title_list(alive if len(alive) else winners, photos, f"{ev['title']}_{ev['mode']}")
                 if 0 < len(alive) < len(winners):
                     st.caption(f"Players still in the draw; {len(winners) - len(alive)} are already out.")
-                _all_title_chances(pr)
             with right:
                 if ev["mode"] == "backtest":
                     _beat_the_odds(pr, draw, photos)

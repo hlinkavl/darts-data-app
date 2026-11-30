@@ -64,6 +64,11 @@ if registry_latest and spark.catalog.tableExists("darts_gold.pi_benchmark"):
 
 open_matches = table("darts_silver.upcoming_matches")
 
+# Keys that must be unique in the tables the app reads (table -> key columns).
+UNIQUE_KEYS = {"darts_gold.performance_index": "as_of_date, player_key", "darts_silver.players": "player_key"}
+duplicates = {t: spark.sql(f"SELECT count(*) - count(DISTINCT {k}) AS n FROM {t}").first()["n"]
+              for t, k in UNIQUE_KEYS.items() if spark.catalog.tableExists(t)}
+
 # COMMAND ----------
 
 checks = (
@@ -72,6 +77,7 @@ checks = (
     + (health.draws(calendar, today) if calendar is not None else [])
     + health.player_matching(tracked_without_history, tracked_without_stats)
     + [health.model(registry_latest)] + health.benchmark(bench)
+    + [health.unique_rows(duplicates)]
 )
 report = health.report(checks).assign(checked_at=pd.Timestamp.now(tz="UTC"))
 overall = health.overall(report)

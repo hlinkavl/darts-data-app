@@ -53,7 +53,9 @@ rankings = spark.sql("SELECT snapshot_date, player_key, rank FROM darts_silver.r
 last_match = pd.to_datetime(player_matches["match_date"]).max()
 last_ranking = pd.to_datetime(rankings["snapshot_date"]).max()
 current = max(last_match, last_ranking).normalize() + pd.Timedelta(days=1)
-as_of_dates = list(pd.date_range("2024-01-01", current, freq="MS")) + [current]
+# A set: when the current snapshot falls on the 1st of a month it is also that month's snapshot (on 30 Nov 2026 the
+# newest data was of 30 Nov, current = 1 Dec, and every player was scored twice).
+as_of_dates = sorted(set(pd.date_range("2024-01-01", current, freq="MS")) | {current})
 print(f"model {version}, {len(players)} players, {len(as_of_dates)} snapshots, current = {current.date()} "
       f"(last match {last_match.date()}, last ranking {last_ranking.date()})")
 
@@ -96,6 +98,7 @@ if len(reused):
     reused = reused.assign(as_of_date=pd.to_datetime(reused["as_of_date"]).dt.date)
     index = pd.concat([reused[[c for c in index.columns if c in reused.columns]], index], ignore_index=True)
 
+index = index.drop_duplicates(["as_of_date", "player_key"], keep="last")  # health check "unique rows" guards this too
 lead = ["as_of_date", "is_current", "player_key", "player_name", "rank", "pi", "rank_major", "pi_major",
         "effective_average", "effective_average_major"]
 index = index[lead + [c for c in index.columns if c not in lead]]

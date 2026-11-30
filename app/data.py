@@ -102,7 +102,8 @@ def versioned(name: str) -> pd.DataFrame:
 
 def current_pi() -> pd.DataFrame:
     df = table("performance_index")
-    return df[df["is_current"]].sort_values("rank") if len(df) else df
+    # one row per player even if the table ever has duplicates (it had on 30 Nov 2026; health check "unique rows")
+    return df[df["is_current"]].drop_duplicates("player_key").sort_values("rank") if len(df) else df
 
 
 def players() -> pd.DataFrame:

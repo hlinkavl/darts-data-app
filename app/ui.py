@@ -4,6 +4,7 @@ import math
 
 import pandas as pd
 import plotly.graph_objects as go
+from streamlit.components.v2 import component
 
 # Dark surface and text (dataviz reference palette, dark mode)
 SURFACE = "#1a1a19"
@@ -271,3 +272,66 @@ def sidebar_status(status: dict) -> str:
             + f"<div style='text-align:center;margin-top:12px'>"
             f"<span class='pill' style='background:{bg};color:{fg}'>● {label}</span></div>"
             f"</div><div class='side-credits'>{CREDITS}</div>")
+
+
+# ------------------------------------------------------------------------------------------- ranked lists
+# Rankings (PI leaderboard, title chances) as rows that flow with the page, like the standings on sports sites:
+# no inner scroll box (a dataframe on a phone scrolls both ways and flicks ten rows at once), the columns that fit a
+# phone, more on a desktop (cells with class "w"), and a tap on a row reports the player to Python.
+# The row HTML comes from our own data with every name escaped (html.escape).
+LIST_CSS = f"""
+.rl {{font-size:14px;color:{TEXT}}}
+.row {{display:grid;grid-template-columns:var(--cols);align-items:center;gap:10px;padding:6px 8px;
+       border-bottom:1px solid {GRID};min-height:34px}}
+.row[data-open] {{cursor:pointer}}
+.row[data-open]:hover {{background:#242423}}
+.row.hl {{background:rgba(57,135,229,0.22)}}
+.head {{color:{TEXT_2};font-size:12px;min-height:0;padding-top:2px;padding-bottom:6px}}
+.rk {{color:{TEXT_2};text-align:right;font-variant-numeric:tabular-nums}}
+.pl {{display:flex;align-items:center;gap:8px;min-width:0}}
+.pl > img, .pl > span {{margin:0 !important}}
+.nm {{flex:1;min-width:0}}
+.n {{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}}
+.seed {{color:{TEXT_2};font-weight:400;font-size:12px;margin-left:4px}}
+.sub {{display:none;color:{TEXT_2};font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.num {{text-align:right;font-variant-numeric:tabular-nums}}
+.up {{color:{POSITIVE}}} .down {{color:{NEGATIVE}}} .dim {{color:{TEXT_2}}}
+.bar {{height:6px;border-radius:3px;background:{GRID};overflow:hidden}}
+.bar i {{display:block;height:100%;border-radius:3px;background:{SERIES[0]}}}
+.pi .v {{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:3px}}
+@media (max-width: 640px) {{
+  .rl {{font-size:13.5px}}
+  .row {{grid-template-columns:var(--cols-phone, var(--cols));gap:8px;padding:7px 2px}}
+  .w {{display:none}}
+  .sub {{display:block}}
+}}
+"""
+LIST_JS = """
+export default function(component) {
+  const { data, setTriggerValue, parentElement } = component;
+  let root = parentElement.querySelector('.rl-root');
+  if (!root) { root = document.createElement('div'); root.className = 'rl-root'; parentElement.appendChild(root); }
+  root.innerHTML = data.html;
+  root.querySelectorAll('[data-open]').forEach((row) => {
+    row.onclick = () => setTriggerValue('open', row.dataset.open);
+  });
+  if (data.scroll) {
+    const hl = root.querySelector('.hl');
+    if (hl) hl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+}
+"""
+_ranked_list = None
+
+
+def ranked_list(html: str, key: str, scroll: bool = False) -> str | None:
+    """Mount a ranked list (rows built by the page); returns the player whose row was tapped in this run, if any.
+    scroll: bring the highlighted row (class "hl") into view."""
+    global _ranked_list
+    if _ranked_list is None:
+        _ranked_list = component("ranked_list", css=LIST_CSS, js=LIST_JS)
+    return _ranked_list(data={"html": html, "scroll": scroll}, key=key, on_open_change=lambda: None).open
+
+
+def bar(share: float) -> str:
+    return f"<div class='bar'><i style='width:{100 * max(0.0, min(1.0, share)):.1f}%'></i></div>"

@@ -1,7 +1,6 @@
 """PI Leaderboard and head-to-head calculator."""
 
 import math
-import time
 from html import escape
 
 import pandas as pd
@@ -10,11 +9,11 @@ import streamlit as st
 import data
 import ui
 
-OPEN_ICON = "↗"
-JUMP_CONTEXT = 4  # rows shown above a searched player
-HIGHLIGHT = "background-color: rgba(57, 135, 229, 0.30); font-weight: 700"
-TABLE_FORMATS = {"oom": "{:.0f}", "rank": "{:.0f}", "pi": "{:.2f}", "change": "{:+.2f}", "effective_average": "{:.1f}",
-                 "avg_major": "{:.2f}", "recent_form": "{:+.2f}"}
+TOP_ROWS = 25  # rows before "Show all"
+# Grid columns: rank, player, second rank, PI, change, Effective Average, average, form (the last three and the
+# second rank only on a desktop; on a phone the second rank and the form go under the name).
+COLS = "32px minmax(150px,1.6fr) 52px minmax(90px,1fr) 64px 64px 64px 60px"
+COLS_PHONE = "26px minmax(0,1fr) 72px 50px"
 # Ranking choice -> (first column = sort key, second column shown next to the name)
 ORDERS = {"PDC Order of Merit": ("oom", "rank"), "Performance Index": ("rank", "oom")}
 FORMATS = {"Typical match (first to 6 legs)": (6, "legs")} | {f"First to {n} legs": (n, "legs") for n in (3, 4, 5, 7, 8, 10, 11, 16, 18)} \
@@ -24,6 +23,42 @@ FORMATS = {"Typical match (first to 6 legs)": (6, "legs")} | {f"First to {n} leg
 def _open_profile(name: str) -> None:
     st.session_state["open_player"] = name
     st.switch_page(st.session_state["pages"]["player"])
+
+
+def _rank(v) -> str:
+    return "–" if v is None or pd.isna(v) else f"{int(v)}"
+
+
+def _board_html(board: pd.DataFrame, first: str, second: str, mark, photos: dict) -> str:
+    """The leaderboard as ranked-list rows (ui.ranked_list)."""
+    other = "PI #" if second == "rank" else "OoM #"
+
+    def change(v) -> str:
+        if v is None or pd.isna(v) or abs(v) < 0.005:
+            return "<div class='num dim'>–</div>"
+        return f"<div class='num {'up' if v > 0 else 'down'}'>{'▲' if v > 0 else '▼'}{abs(v):.2f}</div>"
+
+    head = (f"<div class='row head'><div class='rk'>#</div><div>Player</div><div class='num w'>{other}</div>"
+            f"<div class='num'>PI</div><div class='num' title='PI change since last month'>±</div>"
+            f"<div class='num w' title='{escape(ui.EFFECTIVE_AVERAGE_HELP, quote=True)}'>Eff. avg</div>"
+            f"<div class='num w' title='3-dart average over the last 20 matches on majors'>Avg L20</div>"
+            f"<div class='num w' title='Average of the last 3 major matches minus the last 20'>Form</div></div>")
+    rows = []
+    for r in board.itertuples():
+        name = escape(r.player_name, quote=True)
+        sub = f"{other}{_rank(getattr(r, second))} · form {ui.signed(r.recent_form)}"
+        rows.append(
+            f"<div class='row{' hl' if r.player_name == mark else ''}' data-open='{name}'>"
+            f"<div class='rk'>{_rank(getattr(r, first))}</div>"
+            f"<div class='pl'>{ui.avatar(photos.get(r.player_key), 28, name=r.player_name)}"
+            f"<div class='nm'><div class='n'>{name}</div><div class='sub'>{sub}</div></div></div>"
+            f"<div class='num w dim'>{_rank(getattr(r, second))}</div>"
+            f"<div class='pi'><div class='v'>{ui.num(r.pi, 2)}</div>{ui.bar(r.pi / 10)}</div>"
+            f"{change(r.change)}"
+            f"<div class='num w'>{ui.num(r.effective_average)}</div>"
+            f"<div class='num w'>{ui.num(r.avg_major, 2)}</div>"
+            f"<div class='num w'>{ui.signed(r.recent_form)}</div></div>")
+    return f"<div class='rl' style='--cols:{COLS};--cols-phone:{COLS_PHONE}'>{head}{''.join(rows)}</div>"
 
 
 def _h2h_card(ra: pd.Series, rb: pd.Series, p: float, fmt: str, photos: dict, oom) -> str:
@@ -66,49 +101,22 @@ def render() -> None:
     pick = st.selectbox("Find a player", sorted(names), index=None, placeholder="Start typing a name…", key="lb_find")
     first, second = ORDERS[order]
     board = board.sort_values([first, second], na_position="last").reset_index(drop=True)
-    board["open"] = OPEN_ICON
-    # The ranking, the name and the PI first: that is what fits a phone screen.
     form = "form_major_l3" if "form_major_l3" in board.columns else "form_major"  # recent form since 22 Nov 2026
     board = board.rename(columns={form: "recent_form"})
-    columns = ["open", first, "player_name", "pi", second, "change", "effective_average", "avg_major", "recent_form"]
-    shown = board
-    # A click on a name first reruns once with the row highlighted, then opens the profile (see below).
-    opening = st.session_state.pop("lb_opening", None)
-    mark = opening or pick
-    if pick:
-        # A table cannot be scrolled from code, so it starts a few rows above the player instead.
-        pos = int(board.index[board["player_name"] == pick][0])
-        shown = board.iloc[max(0, pos - JUMP_CONTEXT):].reset_index(drop=True)
-        st.caption(f"Jumped to {pick}. Clear the search to see the table from the top.")
-    styled = shown[columns].style.apply(
-        lambda r: [HIGHLIGHT if r["player_name"] == mark else "" for _ in r], axis=1).format(TABLE_FORMATS, na_rep="–")
-    picked = st.dataframe(
-        styled,
-        hide_index=True, width="stretch", height=460,
-        column_config={
-            # Narrow first columns: on a phone the rank, the name and the PI bar fit the screen.
-            "open": st.column_config.TextColumn("", width=30, help="Open the player's profile"),
-            "oom": st.column_config.NumberColumn("OoM #", width=54,
-                                                 help="Current official PDC Order of Merit (2-year prize money)"),
-            "rank": st.column_config.NumberColumn("PI #", width=46, help="Position by Performance Index"),
-            "player_name": st.column_config.TextColumn("Player", width=170),
-            "change": st.column_config.NumberColumn("PI vs last month", format="%+.2f"),
-            "pi": st.column_config.ProgressColumn("PI", width=94, min_value=0.0, max_value=10.0, format="%.2f",
-                                                  help=ui.PI_HELP),
-            "effective_average": st.column_config.NumberColumn("Effective Average", format="%.1f", help=ui.EFFECTIVE_AVERAGE_HELP),
-            "avg_major": st.column_config.NumberColumn("3-Dart Avg on majors (L20)", format="%.2f",
-                                                       help="3-dart average over the last 20 matches on majors"),
-            "recent_form": st.column_config.NumberColumn("Recent form", format="%+.2f",
-                                                        help="Average of the last 3 major matches minus the last 20")},
-        on_select="rerun", selection_mode="single-cell", key="lb_table")
-    if opening:
-        time.sleep(0.35)  # long enough to see the highlighted row
-        _open_profile(opening)
-    cells = picked.selection.cells if picked else []
-    if cells and cells[0][1] in ("open", "player_name"):
-        st.session_state["lb_opening"] = shown["player_name"].iloc[cells[0][0]]
-        st.rerun()
-    st.caption(f"Click {OPEN_ICON} or a name to open the player's profile.")
+
+    # The top TOP_ROWS first, the rest one tap away; a searched player shows the whole list, scrolled to them.
+    show_all = st.session_state.get("lb_all", False) or bool(pick)
+    shown = board if show_all else board.head(TOP_ROWS)
+    scroll = bool(pick) and pick != st.session_state.get("lb_scrolled")
+    st.session_state["lb_scrolled"] = pick
+    photos = dict(zip(data.players()["player_key"], data.players()["image_file"]))
+    opened = ui.ranked_list(_board_html(shown, first, second, pick, photos), key="lb_list", scroll=scroll)
+    if opened:
+        _open_profile(opened)
+    if len(board) > TOP_ROWS and not pick:
+        label = f"Show top {TOP_ROWS}" if show_all else f"Show all {len(board)} players"
+        st.button(label, key="lb_more", on_click=lambda: st.session_state.update(lb_all=not show_all))
+    st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
     top = pi.sort_values("rank")["pi"].tolist()
     if len(top) >= 20:
         st.caption(f"A gap in PI is a head-to-head chance: #1 vs #2 ({top[0]:.2f} vs {top[1]:.2f}) is "

@@ -57,3 +57,10 @@ def test_teapot_418_counts_as_blocked():
                               "error": "HTTP 418: 418 Client Error:  for url: https://mastercaller.com/pdc-tournaments"}])
     red = [c for c in health.ingestion(manifest, pd.Timestamp("2026-11-16"), TODAY, True) if c.status == health.RED]
     assert len(red) == 1 and "Don't work around it" in red[0].action
+
+
+def test_duplicate_rows_are_red():
+    from analytics import health
+    assert health.unique_rows({"darts_gold.performance_index": 0, "darts_silver.players": 0}).status == health.GREEN
+    bad = health.unique_rows({"darts_gold.performance_index": 110, "darts_silver.players": 0})
+    assert bad.status == health.RED and "performance_index (110)" in bad.message
