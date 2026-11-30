@@ -224,7 +224,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   [data-testid="stMainBlockContainer"] h2 {{font-size:1.3rem}}
   [data-testid="stMainBlockContainer"] h3 {{font-size:1.15rem}}
   .vs-centre {{min-width:58px}}
-  .br-early {{display:none !important}}
+  .br-col {{flex:0 0 calc(50% - 7px) !important;min-width:0 !important}}
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
@@ -362,3 +362,41 @@ def show_all_button(state: str, list_key: str, total: int, top_n: int) -> None:
 
 def bar(share: float) -> str:
     return f"<div class='bar'><i style='width:{100 * max(0.0, min(1.0, share)):.1f}%'></i></div>"
+
+
+# A block of the page's own HTML (global CSS applies) that opens a horizontal strip (.h-scroll) at its .scroll-here
+# element: the bracket on a phone starts at the current round and swipes to the others.
+HTML_BLOCK_JS = """
+export default function(component) {
+  const { data, parentElement } = component;
+  let root = parentElement.querySelector('.hb-root');
+  if (!root) { root = document.createElement('div'); root.className = 'hb-root'; parentElement.appendChild(root); }
+  root.innerHTML = data.html;
+  const target = root.querySelector('.scroll-here');
+  const strip = target && target.closest('.h-scroll');
+  if (strip) strip.scrollLeft = target.offsetLeft - strip.offsetLeft;
+  // A bracket (.h-scroll[data-slot]): every column as high as the first visible round needs, so later rounds are
+  // not spread over the height of the first one when it is swiped out of view (a phone shows two rounds).
+  root.querySelectorAll('.h-scroll[data-slot]').forEach((br) => {
+    const cols = [...br.querySelectorAll('.br-col')];
+    const slot = Number(br.dataset.slot);
+    const fit = () => {
+      const step = cols.length > 1 ? cols[1].offsetLeft - cols[0].offsetLeft : 1;
+      const first = Math.min(Math.round(br.scrollLeft / step), cols.length - 1);
+      const h = Math.max(1, 2 ** (cols.length - 1 - first)) * slot;
+      cols.forEach((c) => { c.querySelector('.br-body').style.height = h + 'px'; });
+    };
+    let t;
+    br.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(fit, 60); });
+    fit();
+  });
+}
+"""
+_html_block = None
+
+
+def html_block(html: str, key: str) -> None:
+    global _html_block
+    if _html_block is None:
+        _html_block = component("html_block", js=HTML_BLOCK_JS, isolate_styles=False)
+    _html_block(data={"html": html}, key=key)

@@ -108,6 +108,9 @@ outputs = overview.draw_outputs(
 if "tournament_draw_matches" in outputs and spark.catalog.tableExists("darts_gold.tournament_draw_matches"):
     outputs["tournament_draw_matches"] = overview.freeze_played(
         outputs["tournament_draw_matches"], spark.table("darts_gold.tournament_draw_matches").toPandas())
+# Both players' Order of Merit rank before the event: the app compares the model's picks with the ranking's.
+if "tournament_draw_matches" in outputs:
+    outputs["tournament_draw_matches"] = overview.add_oom_ranks(outputs["tournament_draw_matches"], cal, rankings, players)
 for table, df in outputs.items():
     save(df, table)
 if "tournament_backtest_summary" in outputs:

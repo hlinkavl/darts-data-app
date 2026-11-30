@@ -15,6 +15,7 @@ OUTSIDER_MAX_CHANCE = 0.25  # ... and a run is a surprise only if it had less th
 RISING_MONTHS = 3  # players to watch: PI change over this window
 DATE_COLOR = "#8cb8ee"  # soft blue, as the Effective Average in the player profile
 NO_DRAW = "no draw"  # a major in the calendar whose draw is not published yet
+UNRANKED = 500  # a player outside the Order of Merit, as in the benchmark (analytics/benchmark.py)
 
 
 def _photos() -> dict[str, str]:
@@ -125,36 +126,118 @@ def _stage(draw: pd.DataFrame) -> str:
     return "Finished"
 
 
+def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
+    """Played matches (walkovers out): how many, how many the model's favourite won, and how many the Order of
+    Merit's pick (the higher-ranked player before the event) won. An even pick counts half."""
+    if draw.empty:
+        return None
+    walkover = draw["walkover"].fillna(False).astype(bool) if "walkover" in draw.columns else False
+    m = draw[_known(draw["winner"]) & ~walkover & draw["p_a"].notna()]
+    if m.empty:
+        return None
+    a_won = (m["winner"] == m["player_a"]).astype(float)
+    model = (m["p_a"] > 0.5).astype(float) * a_won + (m["p_a"] < 0.5).astype(float) * (1 - a_won) \
+        + (m["p_a"] == 0.5).astype(float) * 0.5
+    if "oom_a" not in m.columns or m["oom_a"].isna().all():
+        return len(m), float(model.sum()), None
+    ra, rb = m["oom_a"].fillna(UNRANKED), m["oom_b"].fillna(UNRANKED)
+    oom = (ra < rb).astype(float) * a_won + (ra > rb).astype(float) * (1 - a_won) + (ra == rb).astype(float) * 0.5
+    return len(m), float(model.sum()), float(oom.sum())
+
+
+def _field_oom(draw: pd.DataFrame) -> pd.DataFrame:
+    """The players of the first round with their Order of Merit rank before the event, best first."""
+    first = draw[draw["round_order"] == draw["round_order"].min()]
+    if "oom_a" not in first.columns:
+        return pd.DataFrame(columns=["player_name", "oom"])
+    field = pd.concat([first[["player_a", "oom_a"]].set_axis(["player_name", "oom"], axis=1),
+                       first[["player_b", "oom_b"]].set_axis(["player_name", "oom"], axis=1)])
+    field = field[field["player_name"].map(_name).notna()].drop_duplicates("player_name")
+    return field.sort_values("oom", na_position="last").reset_index(drop=True)
+
+
+def _accuracy_rows(picks: tuple, model_color: str) -> str:
+    """Two bars: how often the model's and the Order of Merit's pick won."""
+    n, model, oom = picks
+    rows = [("Model (PI)", model, model_color)] + ([("Order of Merit", oom, ui.TEXT_2)] if oom is not None else [])
+    grid = "display:grid;grid-template-columns:minmax(96px,auto) minmax(60px,1fr) auto;gap:6px 12px;align-items:center"
+    cells = "".join(
+        f"<div style='color:{ui.TEXT};font-size:0.88em;font-weight:600'>{label}</div>"
+        f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
+        f"<div style='width:{100 * hits / n:.1f}%;height:100%;background:{color};border-radius:4px'></div></div>"
+        f"<div style='font-variant-numeric:tabular-nums;font-size:0.88em;white-space:nowrap'>"
+        f"<b style='color:{ui.TEXT}'>{100 * hits / n:.0f} %</b>"
+        f"<span style='color:{ui.TEXT_2}'> · {hits:g} of {n}</span></div>" for label, hits, color in rows)
+    return f"<div style='{grid}'>{cells}</div>"
+
+
+def _verdict(picks: tuple) -> str:
+    n, model, oom = picks
+    if oom is None:
+        return ""
+    diff = model - oom
+    if abs(diff) < 0.5:
+        return "Same number of correct picks as the Order of Merit."
+    better = "model" if diff > 0 else "Order of Merit"
+    return f"The {better} picked {abs(diff):g} more winner{'s' if abs(diff) != 1 else ''}."
+
+
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
-    """One compact card: event name with a status pill, dates, and up to three facts in normal-size text."""
+    """The event card: name, dates and status, then the model first: how often its pre-match favourite won
+    against the Order of Merit's pick on the same matches, how it rated the champion, and across all backtests."""
     mode = ev["mode"]
-    fav = preds[preds["round_name"] == "Winner"].nlargest(1, "p_reach")
-    favourite = f"{fav['player_name'].iloc[0]} · {ui.pct(fav['p_reach'].iloc[0], 1)}" if len(fav) else "–"
-    facts, note = [], ""
+    winners = preds[preds["round_name"] == "Winner"].sort_values("p_reach", ascending=False).reset_index(drop=True)
+    field = _field_oom(draw)
+    facts = []
     if mode == "backtest":
-        bts = data.table("tournament_backtest_summary")
-        b = bts[(bts["wiki_title"] == ev["title"]) & (bts["metric_set"] == "model, round format")]
+        champion = _name(draw.loc[draw["round_order"] == draw["round_order"].max(), "winner"].iloc[0]) \
+            if len(draw) else None
         avg = cal.loc[cal["wiki_title"] == ev["title"], "winner_avg"]
-        if len(b):
-            b = b.iloc[0]
-            avg_txt = f" ({avg.iloc[0]:.1f} final avg)" if len(avg) and pd.notna(avg.iloc[0]) else ""
-            facts = [("Champion", f"🏆 {b.champion}{avg_txt}"),
-                     ("Champion's chance before the event", f"{ui.pct(b.champion_p_title, 1)} (#{int(b.champion_rank_by_p_title)} in the model)"),
-                     ("Pre-match favourite won", f"{ui.num(b.favourite_won_pct, 0)} % of {int(b.matches)} matches")]
-        note = "Everything below is what the model predicted before the first match."
-    elif mode == "live":
-        facts = [("Stage", _stage(draw)), ("Title favourite now", favourite)]
-        note = "Played matches are fixed; the rest of the draw is simulated again after every refresh."
+        avg_txt = f" · {avg.iloc[0]:.1f} avg in the final" if len(avg) and pd.notna(avg.iloc[0]) else ""
+        if champion:
+            facts.append(("Champion", f"🏆 {champion}{avg_txt}"))
+            row = winners[winners["player_name"] == champion]
+            if len(row):
+                facts.append(("Model's rating before the event",
+                              f"#{row.index[0] + 1} favourite · {ui.pct(row['p_reach'].iloc[0], 1)} title chance"))
+            f = field[field["player_name"] == champion]
+            if len(f) and pd.notna(f["oom"].iloc[0]):
+                facts.append(("Order of Merit before the event",
+                              f"#{int(f['oom'].iloc[0])} · {_ordinal(f.index[0] + 1)} best in the field"))
     else:
-        days = (pd.Timestamp(ev["start"]).normalize() - pd.Timestamp.now().normalize()).days \
-            if ev["start"] is not None and pd.notna(ev["start"]) else None
-        facts = [("Starts", (f"{pd.Timestamp(ev['start']):%a %d %b}, " if days else "")
-                  + ("tomorrow" if days == 1 else (f"in {days} days" if days and days > 1 else "–"))),
-                 ("Stage", _stage(draw)), ("Title favourite", favourite)]
-        note = "Predictions from the players' current form."
+        facts.append(("Stage" if mode == "live" else "Starts", _stage(draw) if mode == "live" else _starts(ev)))
+        if len(winners):
+            facts.append(("Model's title favourite",
+                          f"{winners['player_name'].iloc[0]} · {ui.pct(winners['p_reach'].iloc[0], 1)}"))
+        if len(field) and pd.notna(field["oom"].iloc[0]):
+            facts.append(("Order of Merit's best in the field",
+                          f"{field['player_name'].iloc[0]} · #{int(field['oom'].iloc[0])}"))
+
+    picks = _picks(draw)
+    if picks:
+        title = {"backtest": "Pre-match favourite won", "live": "Pre-match favourite won so far"}.get(mode, "")
+        score = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:8px'>{title}</div>"
+                 + _accuracy_rows(picks, ui.SERIES[0])
+                 + f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:8px'>{escape(_verdict(picks))}</div>")
+    else:
+        score = (f"<div style='color:{ui.TEXT_2};font-size:0.8em'>How often the model's favourite wins, against the "
+                 "Order of Merit, appears here once the first matches are played.</div>")
+    all_bt = data.table("tournament_draw_matches")
+    all_picks = _picks(all_bt[all_bt["mode"] == "backtest"]) if len(all_bt) else None
+    events = all_bt.loc[all_bt["mode"] == "backtest", "wiki_title"].nunique() if len(all_bt) else 0
+    if all_picks and all_picks[2] is not None:
+        n, model, oom = all_picks
+        score += (f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:4px'>All {events} backtested majors: "
+                  f"model {100 * model / n:.1f} %, Order of Merit {100 * oom / n:.1f} % of {n} matches.</div>")
+
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     cells = "".join(f"<div><div style='color:{ui.TEXT_2};font-size:0.78em'>{escape(k)}</div>"
                     f"<div style='color:{ui.TEXT};font-weight:600;margin-top:2px'>{escape(v)}</div></div>" for k, v in facts)
+    note = {"backtest": "Everything below is what the model predicted before the first match: strengths as of the "
+                        "start date. The Order of Merit's pick is the higher-ranked player before the event.",
+            "live": "Played matches keep their pre-match chance; the rest of the draw is simulated again after every "
+                    "refresh. The Order of Merit's pick is the higher-ranked player before the event."}.get(
+        mode, "Predictions from the players' current form.")
     st.markdown(
         f"<div style='border:1px solid {ui.GRID};border-radius:12px;padding:16px 20px;margin:6px 0 18px'>"
         f"<div style='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap'>"
@@ -164,8 +247,21 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         f"font-weight:600'>{label}</span></div>"
         + (f"<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 28px;"
            f"border-top:1px solid {ui.GRID};margin-top:14px;padding-top:12px'>{cells}</div>" if cells else "")
-        + f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:12px'>{escape(note)}</div></div>",
+        + f"<div style='border-top:1px solid {ui.GRID};margin-top:14px;padding-top:12px;max-width:560px'>{score}</div>"
+        + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:12px'>{escape(note)}</div></div>",
         unsafe_allow_html=True)
+
+
+def _ordinal(n: int) -> str:
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
+def _starts(ev: dict) -> str:
+    if ev["start"] is None or pd.isna(ev["start"]):
+        return "–"
+    days = (pd.Timestamp(ev["start"]).normalize() - pd.Timestamp.now().normalize()).days
+    when = "today" if days <= 0 else ("tomorrow" if days == 1 else f"in {days} days")
+    return f"{pd.Timestamp(ev['start']):%a %d %b}, {when}"
 
 
 # ------------------------------------------------------------------------------------------- predictions
@@ -449,7 +545,8 @@ def _bracket(matches: pd.DataFrame, preds: pd.DataFrame) -> None:
     short = ui.surnames(pd.concat([matches["player_a"], matches["player_b"], preds["player_name"]]))
     best = _projector(preds)
     height = 2 ** (len(orders) - 1) * BRACKET_SLOT_PX
-    # On a phone only two rounds fit: start at the first round that is not finished (finished event: the last two).
+    # On a phone two rounds fit the screen: the strip swipes through all of them (snapping to a round) and opens at
+    # the first round that is not finished (a finished event: the last two).
     open_k = [k for k, o in enumerate(orders)
               if not matches.loc[matches["round_order"] == o, "winner"].map(_name).notna().all()]
     first_shown = open_k[0] if open_k else max(0, len(orders) - 2)
@@ -463,24 +560,25 @@ def _bracket(matches: pd.DataFrame, preds: pd.DataFrame) -> None:
                               for side, ab in ((0, "a"), (1, "b")))
             any_projected |= any(projected)
             boxes += _bracket_box(m, short, k == len(orders) - 1, projected)
-        cols.append(f"<div class='{'br-early' if k < first_shown else ''}' "
-                    f"style='flex:1;min-width:165px;display:flex;flex-direction:column'>"
+        cols.append(f"<div class='br-col{' scroll-here' if k == first_shown and k else ''}' "
+                    f"style='flex:1 0 165px;display:flex;flex-direction:column;scroll-snap-align:start'>"
                     f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-bottom:4px'>"
                     f"{escape(matches.loc[matches['round_order'] == order, 'round_name'].iloc[0])}</div>"
-                    f"<div style='height:{height}px;display:flex;flex-direction:column;justify-content:space-around'>{boxes}</div></div>")
+                    f"<div class='br-body' style='height:{height}px;display:flex;flex-direction:column;"
+                    f"justify-content:space-around;transition:height .2s'>{boxes}</div></div>")
     sw = "display:inline-block;width:14px;height:10px;border-radius:3px;vertical-align:middle;margin-right:5px"
     legend = [f"<span><span style='{sw};background:rgba(12,163,12,.35);border-left:3px solid {ui.WIN}'></span>Played (winner)</span>",
               f"<span><span style='{sw};border:1.5px solid {ui.SERIES[0]};background:#1f2733'></span>Upcoming</span>"]
     if any_projected:
         legend.append(f"<span><span style='{sw};border:1.5px dashed {ui.TEXT_2}'></span><i>Not decided yet: the model's "
                       f"most likely player</i></span>")
-    st.markdown(f"<div style='display:flex;flex-wrap:wrap;gap:6px 18px;color:{ui.TEXT_2};font-size:0.8em;"
-                f"margin:0 0 8px'>{''.join(legend)}</div>"
-                f"<div style='display:flex;gap:14px;overflow-x:auto;padding-bottom:6px'>{''.join(cols)}</div>",
-                unsafe_allow_html=True)
+    ui.html_block(f"<div style='display:flex;flex-wrap:wrap;gap:6px 18px;color:{ui.TEXT_2};font-size:0.8em;"
+                  f"margin:0 0 8px'>{''.join(legend)}</div>"
+                  f"<div class='h-scroll' data-slot='{BRACKET_SLOT_PX}' style='position:relative;display:flex;gap:14px;overflow-x:auto;"
+                  f"scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:6px'>{''.join(cols)}</div>",
+                  key=f"bracket_{matches['wiki_title'].iloc[0]}_{matches['mode'].iloc[0]}")
     st.caption("The small % is the model's chance to win the match, before it is played. Every match with full "
-               "names, day and averages: Matches above."
-               + (" On a phone the bracket starts at the current round; swipe for later rounds." if first_shown else ""))
+               "names, day and averages: Match predictions below. On a phone, swipe sideways for the other rounds.")
 
 
 def _match_card(m, photos: dict) -> str:
@@ -648,15 +746,16 @@ def render() -> None:
                     _beat_the_odds(pr, draw, photos)
                 else:
                     _on_the_rise(pr, draw, ev["mode"], photos)
+            # The model first: title chances, then every round's chances, then the draw and match by match.
+            st.subheader("Round by round")
+            _round_table(pr, photos, f"{ev['title']}_{ev['mode']}")
             if draw.empty:
                 st.info("The draw is not published yet.")
             else:
-                st.subheader("Matches")
-                _match_details(draw, photos, f"{ev['title']}_{ev['mode']}", _upcoming_info())
                 late = draw["round_order"].nunique() > BRACKET_ROUNDS
                 st.subheader("Road to the final" if late else "The draw")
                 _bracket(draw, pr)
-            st.subheader("Round by round")
-            _round_table(pr, photos, f"{ev['title']}_{ev['mode']}")
+                st.subheader("Match predictions")
+                _match_details(draw, photos, f"{ev['title']}_{ev['mode']}", _upcoming_info())
     with tab_season:
         _season(cal)

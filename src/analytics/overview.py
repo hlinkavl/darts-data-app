@@ -149,6 +149,33 @@ def draw_outputs(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, current:
     return out
 
 
+def add_oom_ranks(draw_matches: pd.DataFrame, cal: pd.DataFrame, rankings: pd.DataFrame,
+                  players: pd.DataFrame) -> pd.DataFrame:
+    """oom_a / oom_b: both players' PDC Order of Merit rank before the event's first match (the latest ranking
+    before its start date; an event that has not started: the latest one), NaN = not in the ranking. The app compares
+    the model's picks with the ranking's (the higher-ranked player) on the same matches. Cheap, so it is recomputed
+    for every event on every run, reused backtests included."""
+    out = draw_matches.copy()
+    out["oom_a"], out["oom_b"] = np.nan, np.nan
+    if out.empty or rankings.empty:
+        return out
+    by_name = {bracket.normalize_name(n): k for k, n in zip(players["player_key"], players["player_name"])
+               if isinstance(n, str)}
+    r = rankings.dropna(subset=["rank"]).assign(snapshot_date=lambda d: pd.to_datetime(d["snapshot_date"]))
+    starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"])))
+    for title, idx in out.groupby("wiki_title").groups.items():
+        start = starts.get(title)
+        before = r[r["snapshot_date"] < start] if start is not None and pd.notna(start) else r
+        snap = before if len(before) else r
+        latest = snap[snap["snapshot_date"] == snap["snapshot_date"].max()]
+        rank = dict(zip(latest["player_key"], latest["rank"]))
+        for side in ("a", "b"):
+            out.loc[idx, f"oom_{side}"] = out.loc[idx, f"player_{side}"].map(
+                lambda n: rank.get(by_name.get(bracket.normalize_name(n))) if isinstance(n, str) and n else np.nan)
+    out[["oom_a", "oom_b"]] = out[["oom_a", "oom_b"]].astype(float)
+    return out
+
+
 UPCOMING_COLUMNS = ["start_time", "event_title", "round_name", "is_major", "player_a_key", "player_a_name",
                     "player_b_key", "player_b_name", "pi_a", "pi_b", "pi_major_a", "pi_major_b",
                     "effective_average_a", "effective_average_b", "avg_major_a", "avg_major_b", "form_major_a", "form_major_b",

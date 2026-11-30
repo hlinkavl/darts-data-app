@@ -148,3 +148,16 @@ def test_played_match_keeps_its_chance_from_before():
                         {**base, "slot": 2, "mode": "live", "winner": "A", "p_a": 0.55}])  # never seen open: as is
     out = overview.freeze_played(new, old).set_index("slot")["p_a"]
     assert out.to_dict() == {0: 0.47, 1: 0.62, 2: 0.55}
+
+
+def test_oom_ranks_are_the_ranking_before_the_event():
+    from analytics import overview
+    dm = pd.DataFrame({"wiki_title": ["E", "E"], "player_a": ["Luke Littler", "Unknown Guy"],
+                       "player_b": ["Gerwyn Price", None]})
+    cal = pd.DataFrame({"wiki_title": ["E"], "start_date": [pd.Timestamp("2026-11-27")]})
+    rankings = pd.DataFrame({"snapshot_date": ["2026-11-20", "2026-11-20", "2026-11-30", "2026-11-30"],
+                             "player_key": [1, 2, 1, 2], "rank": [1, 9, 1, 4]})
+    players = pd.DataFrame({"player_key": [1, 2], "player_name": ["Luke Littler", "Gerwyn Price"]})
+    out = overview.add_oom_ranks(dm, cal, rankings, players)
+    assert out["oom_a"].tolist()[0] == 1 and out["oom_b"].tolist()[0] == 9  # the 20 Nov ranking, not 30 Nov
+    assert pd.isna(out["oom_a"].iloc[1]) and pd.isna(out["oom_b"].iloc[1])
