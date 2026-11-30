@@ -67,6 +67,12 @@ def _date_range(start, end) -> str:
     return f"{a.day} {a:%b} – {b.day} {b:%b %Y}"
 
 
+def _short_dates(dates: str) -> str:
+    """'27–29 Nov 2026' -> '27–29 Nov' (the event name has the year); a range over New Year keeps its years."""
+    parts = dates.rsplit(" ", 1)
+    return parts[0] if len(parts) == 2 and parts[1].isdigit() and dates.count("20") == 1 else dates
+
+
 def _events(preds: pd.DataFrame, cal: pd.DataFrame) -> list[dict]:
     """Every major as one timeline, newest first: ✅ finished, 🔴 in progress, 🗓️ upcoming. Majors without a
     published draw are listed too (mode "no draw") and only show a note. Without confirmed dates an event is
@@ -92,11 +98,12 @@ def _events(preds: pd.DataFrame, cal: pd.DataFrame) -> list[dict]:
         dates = _date_range(start, end)
         if mode == "backtest":
             winner = row["winner_name"] if row is not None and isinstance(row["winner_name"], str) else None
-            label = f"✅ {name}" + (f" ({winner})" if winner else "") + f"  |  {dates}"
+            surname = winner.split(" ", 1)[-1] if winner else None  # short: the label fits a phone
+            label = f"✅ {name}" + (f" · {surname}" if surname else "") + f"  |  {_short_dates(dates)}"
         elif mode == "live" or status == "in progress":
-            label = f"🔴 {name} · live  |  {dates}"
+            label = f"🔴 {name} · live  |  {_short_dates(dates)}"
         else:
-            label = f"🗓️ {name}  |  {dates}"
+            label = f"🗓️ {name}  |  {_short_dates(dates)}"
         out.append({"title": title, "mode": mode, "label": label, "name": name, "dates": dates, "start": start,
                     "end": end, "when": when})
     return sorted(out, key=lambda e: e["when"].value if e["when"] is not None else float("inf"), reverse=True)
@@ -149,33 +156,50 @@ OOM_PICK_HELP = ("Order of Merit: the higher-ranked player before the event. Mod
                  "pre-match chance. Same matches for both, walkovers left out.")
 
 
-def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
-    """One line: how often the model's favourite won against the Order of Merit's pick; the better one stands out."""
-    label = f"<div style='color:{ui.TEXT_2};font-size:0.78em' title='{OOM_PICK_HELP}'>Pre-match favourite won ⓘ</div>"
-    if not picks:
-        return (label + f"<div style='color:{ui.TEXT_2};font-size:0.85em;margin-top:4px'>Model vs Order of Merit "
-                "appears once the first matches are played.</div>")
-    n, model, oom = picks
-    pm, po = model / n, (oom / n if oom is not None else None)
+def _delta(points: float) -> str:
+    """The model against the Order of Merit in percentage points: a green up or a red down arrow."""
+    if abs(points) < 0.05:
+        return f"<span style='color:{ui.TEXT_2}'>= same</span>"
+    color, arrow = (ui.WIN, "▲") if points > 0 else (ui.LOSS, "▼")
+    return f"<span style='color:{color};font-weight:700;white-space:nowrap'>{arrow} {abs(points):.1f} pts</span>"
 
-    def big(v, color, best):
-        return (f"<b style='font-size:1.7em;color:{color if best else ui.TEXT_2};font-variant-numeric:tabular-nums'>"
-                f"{100 * v:.0f}&nbsp;%</b>")
-    line = f"<span style='color:{ui.TEXT};font-weight:600'>Model</span> " + big(pm, ui.SERIES[0], po is None or pm >= po)
-    if po is not None:
-        line += (f" <span style='color:{ui.TEXT_2};margin:0 6px'>vs</span> " + big(po, ui.TEXT, po >= pm)
-                 + f" <span style='color:{ui.TEXT};font-weight:600'>Order of Merit</span>")
-    detail = f"{n} matches"
+
+def _tile(label: str, hits: float, n: int, color: str, extra: str = "") -> str:
+    share = hits / n
+    return (f"<div style='flex:1 1 0;min-width:0;background:#222221;border-radius:10px;padding:10px 12px'>"
+            f"<div style='color:{ui.TEXT_2};font-size:0.78em;white-space:nowrap'>{label}</div>"
+            f"<div style='display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:2px'>"
+            f"<b style='font-size:1.8em;color:{ui.TEXT};font-variant-numeric:tabular-nums'>{100 * share:.0f}&nbsp;%</b>"
+            f"<span style='font-size:0.8em'>{extra}</span></div>"
+            f"<div style='height:6px;border-radius:3px;background:{ui.GRID};overflow:hidden;margin:6px 0 4px'>"
+            f"<div style='width:{100 * share:.1f}%;height:100%;background:{color};border-radius:3px'></div></div>"
+            f"<div style='color:{ui.TEXT_2};font-size:0.75em'>{hits:g} of {n} matches</div></div>")
+
+
+def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
+    """Two tiles, the model and the Order of Merit: how often its pre-match pick won, the model's lead or gap as an
+    arrow; under them the same over all backtested majors."""
+    label = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px' title='{OOM_PICK_HELP}'>"
+             f"Pre-match favourite won ⓘ</div>")
+    if not picks:
+        body = (f"<div style='color:{ui.TEXT_2};font-size:0.85em'>Model vs Order of Merit appears once the first "
+                "matches are played.</div>")
+    else:
+        n, model, oom = picks
+        extra = _delta(100 * (model - oom) / n) if oom is not None else ""
+        body = ("<div style='display:flex;gap:10px'>" + _tile("Model (PI)", model, n, ui.SERIES[0], extra)
+                + (_tile("Order of Merit", oom, n, ui.TEXT_2) if oom is not None else "") + "</div>")
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
-        detail += f" · all {events} majors: {100 * am / an:.1f}&nbsp;% vs {100 * ao / an:.1f}&nbsp;%"
-    return (label + f"<div style='display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 4px;margin-top:2px'>{line}</div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:2px'>{detail}</div>")
+        body += (f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:8px'>All {events} backtested majors: "
+                 f"model <b style='color:{ui.TEXT}'>{100 * am / an:.1f}&nbsp;%</b>, Order of Merit "
+                 f"{100 * ao / an:.1f}&nbsp;% · {_delta(100 * (am - ao) / an)}</div>")
+    return label + body
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
-    """The event card, the model first: how often its pre-match favourite won against the Order of Merit's pick on
-    the same matches (this event and all backtested majors); next to it the champion, the stage or the start."""
+    """The event as a section title (level with Beat the odds / On the rise next to it), then a card: dates, status,
+    the champion (or stage, or start), and the model against the Order of Merit."""
     mode = ev["mode"]
     if mode == "backtest":
         champion = _name(draw.loc[draw["round_order"] == draw["round_order"].max(), "winner"].iloc[0]) if len(draw) else None
@@ -186,24 +210,24 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         side = ("Stage", _stage(draw), "")
     else:
         winners = preds[preds["round_name"] == "Winner"].nlargest(1, "p_reach")
-        fav = (f"Model's favourite: {winners['player_name'].iloc[0]} {ui.pct(winners['p_reach'].iloc[0])}"
+        fav = (f"model's favourite {winners['player_name'].iloc[0]} {ui.pct(winners['p_reach'].iloc[0])}"
                if len(winners) else "")
         side = ("Starts", _starts(ev), fav)
     all_bt = data.table("tournament_draw_matches")
     bt = all_bt[all_bt["mode"] == "backtest"] if len(all_bt) else all_bt
     compare = _comparison(_picks(draw), _picks(bt) if len(bt) else None, bt["wiki_title"].nunique() if len(bt) else 0)
     k, v, sub = side
-    side_html = (f"<div style='margin-top:8px;font-size:0.92em'><span style='color:{ui.TEXT_2}'>{escape(k)}:</span> "
-                 f"<b style='color:{ui.TEXT}'>{escape(v)}</b>"
-                 + (f"<span style='color:{ui.TEXT_2}'> · {escape(sub)}</span>" if sub else "") + "</div>")
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
+    st.subheader(ev["name"])
     st.markdown(
-        f"<div style='border:1px solid {ui.GRID};border-radius:12px;padding:16px 20px;margin:6px 0 18px'>"
-        f"<div style='display:flex;align-items:flex-start;justify-content:space-between;gap:12px'>"
-        f"<div><div style='font-size:1.3em;font-weight:700;color:{ui.TEXT}'>{escape(ev['name'])}</div>"
-        f"<div style='color:{DATE_COLOR};font-size:0.9em;margin-top:2px'>{escape(ev['dates'])}</div></div>"
-        f"<span style='background:{bg};color:{fg};border-radius:999px;padding:3px 12px;font-size:0.82em;"
-        f"font-weight:600;white-space:nowrap'>{label}</span></div>{side_html}"
+        f"<div style='border:1px solid {ui.GRID};border-radius:12px;padding:14px 16px;margin-bottom:18px'>"
+        f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap'>"
+        f"<span style='color:{DATE_COLOR};font-size:0.9em'>{escape(ev['dates'])}</span>"
+        f"<span style='background:{bg};color:{fg};border-radius:999px;padding:2px 12px;font-size:0.8em;"
+        f"font-weight:600;white-space:nowrap'>{label}</span></div>"
+        f"<div style='margin-top:6px;font-size:0.92em'><span style='color:{ui.TEXT_2}'>{escape(k)}:</span> "
+        f"<b style='color:{ui.TEXT}'>{escape(v)}</b>"
+        + (f"<span style='color:{ui.TEXT_2}'> · {escape(sub)}</span>" if sub else "") + "</div>"
         f"<div style='border-top:1px solid {ui.GRID};margin-top:12px;padding-top:12px'>{compare}</div></div>",
         unsafe_allow_html=True)
 

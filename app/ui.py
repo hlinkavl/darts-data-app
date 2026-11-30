@@ -225,6 +225,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   [data-testid="stMainBlockContainer"] h3 {{font-size:1.15rem}}
   .vs-centre {{min-width:58px}}
   .br-col {{flex:0 0 calc(50% - 7px) !important;min-width:0 !important}}
+  .st-key-event [data-baseweb='select'] * {{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
