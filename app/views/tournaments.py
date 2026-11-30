@@ -399,11 +399,12 @@ def _next_round(draw: pd.DataFrame, match) -> str:
 
 
 def _player_card(photos: dict, name: str, tag: str, main: str, main_color: str, detail: str) -> str:
-    return (f"<div style='display:flex;align-items:center;gap:12px;border:1px solid {ui.GRID};border-radius:10px;"
-            f"padding:10px 12px;margin:8px 0'>{_avatar(photos, name, 46)}<div style='min-width:0'>"
-            f"<div><b>{escape(name)}</b> <span style='color:{ui.TEXT_2};font-size:0.85em'>{escape(tag)}</span></div>"
-            f"<div style='color:{main_color};font-weight:700;margin-top:2px'>{main}</div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.82em'>{detail}</div></div></div>")
+    """A compact card: photo, name with a tag, then the key number and a detail on one line (it wraps on a phone)."""
+    return (f"<div style='display:flex;align-items:center;gap:10px;border:1px solid {ui.GRID};border-radius:10px;"
+            f"padding:7px 10px;margin:6px 0'>{_avatar(photos, name, 36)}<div style='min-width:0;line-height:1.35'>"
+            f"<div><b>{escape(name)}</b> <span style='color:{ui.TEXT_2};font-size:0.82em'>{escape(tag)}</span></div>"
+            f"<div style='font-size:0.85em'><b style='color:{main_color}'>{main}</b>"
+            f"<span style='color:{ui.TEXT_2}'> · {detail}</span></div></div></div>")
 
 
 def _on_the_rise(preds: pd.DataFrame, draw: pd.DataFrame, mode: str, photos: dict) -> None:
@@ -422,8 +423,7 @@ def _on_the_rise(preds: pd.DataFrame, draw: pd.DataFrame, mode: str, photos: dic
                                  ui.WIN if r.pi_change >= 0 else ui.LOSS,
                                  f"Form {r.form:+.2f} · title chance {ui.pct(r.p_reach, 1)}") for r in rising.itertuples())
     st.markdown(cards, unsafe_allow_html=True)
-    st.caption(f"The biggest PI gains over the {RISING_MONTHS} months before the event, with positive form on majors "
-               "(last 6 major matches vs last 20).")
+    st.caption(f"The biggest PI gains over the {RISING_MONTHS} months before the event, with positive form.")
 
 
 def _beat_the_odds(preds: pd.DataFrame, draw: pd.DataFrame, photos: dict) -> None:
@@ -452,11 +452,10 @@ def _beat_the_odds(preds: pd.DataFrame, draw: pd.DataFrame, photos: dict) -> Non
     cards = "".join(_player_card(photos, " ".join(r.player_name.split()),
                                  _result(r.player_name, draw, "backtest", None),
                                  f"{ui.pct(r.p_here, 0 if r.p_here >= 0.1 else 1)} chance to get this far", ui.WIN,
-                                 f"#{r.rank} in the model's title ranking before the event")
+                                 f"model's #{r.rank} favourite")
                     for r in best.itertuples())
     st.markdown(cards, unsafe_allow_html=True)
-    st.caption(f"Outsiders (outside the model's top {OUTSIDER_FAVOURITES} title favourites) who reached at least the "
-               "quarter-finals, the least likely runs first.")
+    st.caption(f"Outsiders (not in the model's top {OUTSIDER_FAVOURITES}) who reached the quarter-finals or further.")
 
 
 # ----------------------------------------------------------------------------------------------- bracket
