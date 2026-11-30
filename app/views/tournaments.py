@@ -145,115 +145,67 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-def _field_oom(draw: pd.DataFrame) -> pd.DataFrame:
-    """The players of the first round with their Order of Merit rank before the event, best first."""
-    first = draw[draw["round_order"] == draw["round_order"].min()]
-    if "oom_a" not in first.columns:
-        return pd.DataFrame(columns=["player_name", "oom"])
-    field = pd.concat([first[["player_a", "oom_a"]].set_axis(["player_name", "oom"], axis=1),
-                       first[["player_b", "oom_b"]].set_axis(["player_name", "oom"], axis=1)])
-    field = field[field["player_name"].map(_name).notna()].drop_duplicates("player_name")
-    return field.sort_values("oom", na_position="last").reset_index(drop=True)
+OOM_PICK_HELP = ("Order of Merit: the higher-ranked player before the event. Model: the player with the higher "
+                 "pre-match chance. Same matches for both, walkovers left out.")
 
 
-def _accuracy_rows(picks: tuple, model_color: str) -> str:
-    """Two bars: how often the model's and the Order of Merit's pick won."""
+def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
+    """One line: how often the model's favourite won against the Order of Merit's pick; the better one stands out."""
+    label = f"<div style='color:{ui.TEXT_2};font-size:0.78em' title='{OOM_PICK_HELP}'>Pre-match favourite won ⓘ</div>"
+    if not picks:
+        return (label + f"<div style='color:{ui.TEXT_2};font-size:0.85em;margin-top:4px'>Model vs Order of Merit "
+                "appears once the first matches are played.</div>")
     n, model, oom = picks
-    rows = [("Model (PI)", model, model_color)] + ([("Order of Merit", oom, ui.TEXT_2)] if oom is not None else [])
-    grid = "display:grid;grid-template-columns:minmax(96px,auto) minmax(60px,1fr) auto;gap:6px 12px;align-items:center"
-    cells = "".join(
-        f"<div style='color:{ui.TEXT};font-size:0.88em;font-weight:600'>{label}</div>"
-        f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
-        f"<div style='width:{100 * hits / n:.1f}%;height:100%;background:{color};border-radius:4px'></div></div>"
-        f"<div style='font-variant-numeric:tabular-nums;font-size:0.88em;white-space:nowrap'>"
-        f"<b style='color:{ui.TEXT}'>{100 * hits / n:.0f} %</b>"
-        f"<span style='color:{ui.TEXT_2}'> · {hits:g} of {n}</span></div>" for label, hits, color in rows)
-    return f"<div style='{grid}'>{cells}</div>"
+    pm, po = model / n, (oom / n if oom is not None else None)
 
-
-def _verdict(picks: tuple) -> str:
-    n, model, oom = picks
-    if oom is None:
-        return ""
-    diff = model - oom
-    if abs(diff) < 0.5:
-        return "Same number of correct picks as the Order of Merit."
-    better = "model" if diff > 0 else "Order of Merit"
-    return f"The {better} picked {abs(diff):g} more winner{'s' if abs(diff) != 1 else ''}."
+    def big(v, color, best):
+        return (f"<b style='font-size:1.7em;color:{color if best else ui.TEXT_2};font-variant-numeric:tabular-nums'>"
+                f"{100 * v:.0f}&nbsp;%</b>")
+    line = f"<span style='color:{ui.TEXT};font-weight:600'>Model</span> " + big(pm, ui.SERIES[0], po is None or pm >= po)
+    if po is not None:
+        line += (f" <span style='color:{ui.TEXT_2};margin:0 6px'>vs</span> " + big(po, ui.TEXT, po >= pm)
+                 + f" <span style='color:{ui.TEXT};font-weight:600'>Order of Merit</span>")
+    detail = f"{n} matches"
+    if all_picks and all_picks[2] is not None:
+        an, am, ao = all_picks
+        detail += f" · all {events} majors: {100 * am / an:.1f}&nbsp;% vs {100 * ao / an:.1f}&nbsp;%"
+    return (label + f"<div style='display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 4px;margin-top:2px'>{line}</div>"
+            f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:2px'>{detail}</div>")
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
-    """The event card: name, dates and status, then the model first: how often its pre-match favourite won
-    against the Order of Merit's pick on the same matches, how it rated the champion, and across all backtests."""
+    """The event card, the model first: how often its pre-match favourite won against the Order of Merit's pick on
+    the same matches (this event and all backtested majors); next to it the champion, the stage or the start."""
     mode = ev["mode"]
-    winners = preds[preds["round_name"] == "Winner"].sort_values("p_reach", ascending=False).reset_index(drop=True)
-    field = _field_oom(draw)
-    facts = []
     if mode == "backtest":
-        champion = _name(draw.loc[draw["round_order"] == draw["round_order"].max(), "winner"].iloc[0]) \
-            if len(draw) else None
+        champion = _name(draw.loc[draw["round_order"] == draw["round_order"].max(), "winner"].iloc[0]) if len(draw) else None
         avg = cal.loc[cal["wiki_title"] == ev["title"], "winner_avg"]
-        avg_txt = f" · {avg.iloc[0]:.1f} avg in the final" if len(avg) and pd.notna(avg.iloc[0]) else ""
-        if champion:
-            facts.append(("Champion", f"🏆 {champion}{avg_txt}"))
-            row = winners[winners["player_name"] == champion]
-            if len(row):
-                facts.append(("Model's rating before the event",
-                              f"#{row.index[0] + 1} favourite · {ui.pct(row['p_reach'].iloc[0], 1)} title chance"))
-            f = field[field["player_name"] == champion]
-            if len(f) and pd.notna(f["oom"].iloc[0]):
-                facts.append(("Order of Merit before the event",
-                              f"#{int(f['oom'].iloc[0])} · {_ordinal(f.index[0] + 1)} best in the field"))
+        side = ("Champion", f"🏆 {champion}" if champion else "–",
+                f"{avg.iloc[0]:.1f} avg in the final" if len(avg) and pd.notna(avg.iloc[0]) else "")
+    elif mode == "live":
+        side = ("Stage", _stage(draw), "")
     else:
-        facts.append(("Stage" if mode == "live" else "Starts", _stage(draw) if mode == "live" else _starts(ev)))
-        if len(winners):
-            facts.append(("Model's title favourite",
-                          f"{winners['player_name'].iloc[0]} · {ui.pct(winners['p_reach'].iloc[0], 1)}"))
-        if len(field) and pd.notna(field["oom"].iloc[0]):
-            facts.append(("Order of Merit's best in the field",
-                          f"{field['player_name'].iloc[0]} · #{int(field['oom'].iloc[0])}"))
-
-    picks = _picks(draw)
-    if picks:
-        title = {"backtest": "Pre-match favourite won", "live": "Pre-match favourite won so far"}.get(mode, "")
-        score = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:8px'>{title}</div>"
-                 + _accuracy_rows(picks, ui.SERIES[0])
-                 + f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:8px'>{escape(_verdict(picks))}</div>")
-    else:
-        score = (f"<div style='color:{ui.TEXT_2};font-size:0.8em'>How often the model's favourite wins, against the "
-                 "Order of Merit, appears here once the first matches are played.</div>")
+        winners = preds[preds["round_name"] == "Winner"].nlargest(1, "p_reach")
+        fav = (f"Model's favourite: {winners['player_name'].iloc[0]} {ui.pct(winners['p_reach'].iloc[0])}"
+               if len(winners) else "")
+        side = ("Starts", _starts(ev), fav)
     all_bt = data.table("tournament_draw_matches")
-    all_picks = _picks(all_bt[all_bt["mode"] == "backtest"]) if len(all_bt) else None
-    events = all_bt.loc[all_bt["mode"] == "backtest", "wiki_title"].nunique() if len(all_bt) else 0
-    if all_picks and all_picks[2] is not None:
-        n, model, oom = all_picks
-        score += (f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:4px'>All {events} backtested majors: "
-                  f"model {100 * model / n:.1f}&nbsp;%, Order of Merit {100 * oom / n:.1f}&nbsp;% of {n} matches.</div>")
-
+    bt = all_bt[all_bt["mode"] == "backtest"] if len(all_bt) else all_bt
+    compare = _comparison(_picks(draw), _picks(bt) if len(bt) else None, bt["wiki_title"].nunique() if len(bt) else 0)
+    k, v, sub = side
+    side_html = (f"<div style='margin-top:8px;font-size:0.92em'><span style='color:{ui.TEXT_2}'>{escape(k)}:</span> "
+                 f"<b style='color:{ui.TEXT}'>{escape(v)}</b>"
+                 + (f"<span style='color:{ui.TEXT_2}'> · {escape(sub)}</span>" if sub else "") + "</div>")
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
-    cells = "".join(f"<div><div style='color:{ui.TEXT_2};font-size:0.78em'>{escape(k)}</div>"
-                    f"<div style='color:{ui.TEXT};font-weight:600;margin-top:2px'>{escape(v)}</div></div>" for k, v in facts)
-    note = {"backtest": "Everything below is what the model predicted before the first match: strengths as of the "
-                        "start date. The Order of Merit's pick is the higher-ranked player before the event.",
-            "live": "Played matches keep their pre-match chance; the rest of the draw is simulated again after every "
-                    "refresh. The Order of Merit's pick is the higher-ranked player before the event."}.get(
-        mode, "Predictions from the players' current form.")
     st.markdown(
         f"<div style='border:1px solid {ui.GRID};border-radius:12px;padding:16px 20px;margin:6px 0 18px'>"
-        f"<div style='display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap'>"
-        f"<div><div style='font-size:1.35em;font-weight:700;color:{ui.TEXT}'>{escape(ev['name'])}</div>"
+        f"<div style='display:flex;align-items:flex-start;justify-content:space-between;gap:12px'>"
+        f"<div><div style='font-size:1.3em;font-weight:700;color:{ui.TEXT}'>{escape(ev['name'])}</div>"
         f"<div style='color:{DATE_COLOR};font-size:0.9em;margin-top:2px'>{escape(ev['dates'])}</div></div>"
         f"<span style='background:{bg};color:{fg};border-radius:999px;padding:3px 12px;font-size:0.82em;"
-        f"font-weight:600'>{label}</span></div>"
-        + (f"<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 28px;"
-           f"border-top:1px solid {ui.GRID};margin-top:14px;padding-top:12px'>{cells}</div>" if cells else "")
-        + f"<div style='border-top:1px solid {ui.GRID};margin-top:14px;padding-top:12px;max-width:560px'>{score}</div>"
-        + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:12px'>{escape(note)}</div></div>",
+        f"font-weight:600;white-space:nowrap'>{label}</span></div>{side_html}"
+        f"<div style='border-top:1px solid {ui.GRID};margin-top:12px;padding-top:12px'>{compare}</div></div>",
         unsafe_allow_html=True)
-
-
-def _ordinal(n: int) -> str:
-    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
 
 
 def _starts(ev: dict) -> str:
