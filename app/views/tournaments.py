@@ -555,7 +555,8 @@ def _bracket(matches: pd.DataFrame, preds: pd.DataFrame) -> None:
             any_projected |= any(projected)
             boxes += _bracket_box(m, short, k == len(orders) - 1, projected)
         cols.append(f"<div class='br-col{' scroll-here' if k == first_shown and k else ''}' "
-                    f"style='flex:1 0 165px;display:flex;flex-direction:column;scroll-snap-align:start'>"
+                    f"style='flex:1 0 165px;display:flex;flex-direction:column;scroll-snap-align:start;"
+                    f"scroll-snap-stop:always'>"
                     f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-bottom:4px'>"
                     f"{escape(matches.loc[matches['round_order'] == order, 'round_name'].iloc[0])}</div>"
                     f"<div class='br-body' style='height:{height}px;display:flex;flex-direction:column;"
@@ -568,7 +569,7 @@ def _bracket(matches: pd.DataFrame, preds: pd.DataFrame) -> None:
                       f"most likely player</i></span>")
     ui.html_block(f"<div style='display:flex;flex-wrap:wrap;gap:6px 18px;color:{ui.TEXT_2};font-size:0.8em;"
                   f"margin:0 0 8px'>{''.join(legend)}</div>"
-                  f"<div class='h-scroll' data-slot='{BRACKET_SLOT_PX}' style='position:relative;display:flex;gap:14px;overflow-x:auto;"
+                  f"<div class='h-scroll' data-slot='{BRACKET_SLOT_PX}' style='position:relative;display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;"
                   f"scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:6px'>{''.join(cols)}</div>",
                   key=f"bracket_{matches['wiki_title'].iloc[0]}_{matches['mode'].iloc[0]}")
     st.caption("The small % is the model's chance to win the match, before it is played. Every match with full "

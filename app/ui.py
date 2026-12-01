@@ -381,15 +381,21 @@ export default function(component) {
   root.querySelectorAll('.h-scroll[data-slot]').forEach((br) => {
     const cols = [...br.querySelectorAll('.br-col')];
     const slot = Number(br.dataset.slot);
-    const fit = () => {
+    br.style.scrollMarginTop = '70px';
+    let shown = -1;
+    const fit = (swiped) => {
       const step = cols.length > 1 ? cols[1].offsetLeft - cols[0].offsetLeft : 1;
       const first = Math.min(Math.round(br.scrollLeft / step), cols.length - 1);
+      if (first === shown) return;
+      shown = first;
       const h = Math.max(1, 2 ** (cols.length - 1 - first)) * slot;
       cols.forEach((c) => { c.querySelector('.br-body').style.height = h + 'px'; });
+      // After a swipe the bracket may get shorter: keep the round names in view (the page does not follow by itself).
+      if (swiped && br.getBoundingClientRect().top < 60) br.scrollIntoView({ block: 'start', behavior: 'smooth' });
     };
     let t;
-    br.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(fit, 60); });
-    fit();
+    br.addEventListener('scroll', () => { clearTimeout(t); t = setTimeout(() => fit(true), 80); });
+    fit(false);
   });
 }
 """
