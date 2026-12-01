@@ -206,8 +206,9 @@ def _parts(coef: pd.DataFrame) -> None:
                "<h4>Form at This Event</h4>"
                "<div class='lead'>Only while a tournament is running. The average of all the player's matches at "
                "this tournament so far, minus the player's usual level. One match says little, so the form counts a third "
-               "after one match, half after two and two thirds after four. It moves the chances at this tournament, "
-               "never the PI.</div>" + _input_row(event[0], c2) + _form_example(coef) + "</div>")
+               "after one match, half after two and two thirds after four. The data back this: learning its own "
+               "weights, the model gives one match about half the weight of three or more, and counting one match "
+               "fully predicts worse. It moves the chances at this tournament, never the PI.</div>" + _input_row(event[0], c2) + _form_example(coef) + "</div>")
     st.markdown(MD_CSS + f"<div class='mc-grid-2' style='align-items:stretch'>{one}{two}</div>",
                 unsafe_allow_html=True)
     st.caption(f"Shares of the model and what each input is worth in 3-dart-average points. Model "

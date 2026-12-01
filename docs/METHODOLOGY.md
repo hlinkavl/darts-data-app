@@ -39,22 +39,26 @@ level in the first rounds gets better chances in the next ones; one below par ge
 PI. In a player's first match of a tournament it is 0, and it counts more with every match played
 (1 match: a third, 2 matches: half, 4 matches: two thirds).
 
-**Example: Luke Littler at the World Championship** (his numbers on 1 Dec 2026)
+**Example: Luke Littler at the World Championship** (the numbers of 1 Dec 2026)
 
-| | Average on majors (his usual level) | Form at this event | His chances as if his PI were |
+| | Average on majors (the usual level) | Form at this event | Chances as if the PI were |
 |---|---|---|---|
-| **Round 1** | 104.1 (his last 20 major matches) | 0 (no match played yet) | 8.18 (his PI) |
+| **Round 1** | 104.1 (the last 20 major matches) | 0 (no match played yet) | 8.18 (the PI) |
 | **Round 2**, after winning round 1 with a 110.1 average | about 104.4 (round 1 is now one of the 20) | (110.1 − 104.4) × 1/3 = **+1.9** | about 8.45 |
 | **Round 2**, after winning round 1 with a 98.1 average | about 103.8 | (98.1 − 103.8) × 1/3 = **−1.9** | about 7.88 |
 | **Round 3**, after 110.1 and 108.1 | about 104.6 | (109.1 − 104.6) × 2/4 = **+2.25** | about 8.5 |
 
-- **The usual level** is the 3-dart average of his last 20 major matches (all darts thrown in them together). It is
+- **The usual level** is the 3-dart average of the player's last 20 major matches (all darts thrown in them together). It is
   part of the PI and is updated every night, so a played round becomes one of the 20 matches.
-- **The form at this event** is the average of all his matches at this tournament so far (all darts thrown in them
+- **The form at this event** is the average of all the player's matches at this tournament so far (all darts thrown in them
   together, earlier rounds of the same day included) minus that level. It is shrunk because one match says little:
-  × 1/3 after one match, × 2/4 after two, × 3/5 after three.
+  × 1/3 after one match, × 2/4 after two, × 3/5 after three (n / (n + 2)).
+- **Why a third (tested on 1 Dec 2026):** a model that learns its own weight for 1, 2 and 3+ earlier matches gives
+  one match about half the weight of three or more (0.47) and two matches 0.61, close to what n / (n + 2) does.
+  In the match-by-match test on majors, counting one match fully (no shrinking) predicts clearly worse (log loss
+  0.6335 vs 0.6324, better in 98 % of resamples); shrinking by 3 or 5 instead of 2 makes no measurable difference.
 - **+1.9 points of form** are worth about 1.6 points of 3-dart average (0.86 each), so for the next round Littler plays
-  like a player with a PI of 8.45 instead of 8.18. His PI itself stays 8.18 plus the small change of his usual level.
+  like a player with a PI of 8.45 instead of 8.18. The PI itself stays 8.18 plus the small change of the usual level.
 
 The World Grand Prix is left out of the averages (it is double-in, which lowers everyone's average). A player needs
 5 major matches to get a PI, so about 110 of the 150 tracked players have one.

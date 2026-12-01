@@ -75,7 +75,8 @@ PAIR_ONLY = {"h2h"}
 # adjust the chances at that event (tournament simulation, match predictions) but are not part of the PI.
 EVENT_ONLY = {"event_form"}
 NOT_IN_PI = PAIR_ONLY | EVENT_ONLY
-EVENT_FORM_SHRINK = 2.0   # the form at this event counts n / (n + 2) after n matches at the event
+EVENT_FORM_SHRINK = 2.0   # the form at this event counts n / (n + 2) after n matches at the event; tested 1 Dec 2026:
+                          # free weights for 1 / 2 / 3+ matches give 0.47 / 0.61 / 1, no shrink is worse, 2-5 tie
 
 LONG_WINDOW, SHORT_WINDOW = 30, 10
 MIN_LONG, MIN_SHORT = 10, 5
