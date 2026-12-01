@@ -108,7 +108,13 @@ def render() -> None:
            f"<span style='color:{ui.TEXT_2}'>({CONVERSION['event_form'].format(v=event['avg_points_per_unit'].iloc[0])})"
            "</span>. Once a tournament is running, the model compares a player's average in its matches so far with "
            "the usual level. A player in great shape gets better chances in the next rounds, one below par worse. It "
-           "only moves the chances at that tournament, not the PI.\n\n" if len(event) else "")
+           "only moves the chances at that tournament, not the PI.\n\n"
+           "*Example (1 Dec 2026):* Luke Littler's usual level is 104.1, the average of his last 20 major matches. In "
+           "his first match at the World Championship his form is 0: only his PI of 8.18 counts. If he wins it with "
+           "a 110.1 average, his usual level becomes about 104.4 and before round 2 his form is "
+           "(110.1 − 104.4) × 1/3 ≈ +1.9 points. One match says little, so it counts a third; after two matches "
+           "half, after four two thirds. +1.9 points of form make him play the next round like a PI of about 8.45.\n\n"
+           if len(event) else "")
         + "**How the model was built (1 Dec 2026):** it starts from the official Order of Merit and adds an input only "
         "if it clearly improves the predictions on majors in a test where every match is predicted from earlier "
         "matches only. Inputs that added nothing were left out: the Order of Merit momentum, the recent form over 3 "
