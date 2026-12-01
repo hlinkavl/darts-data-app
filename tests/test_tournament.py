@@ -93,6 +93,28 @@ def test_live_simulation_respects_played_matches():
     assert pre[pre.round_name == "Final"].set_index("player_name")["p_reach"]["Player B"] > 0.9
 
 
+def test_a_running_event_stores_the_strength_without_form_and_the_level():
+    """Live mode adds the form to the strength; the strength without it and the level are stored for the next refresh."""
+    from datetime import date
+
+    from analytics import overview
+
+    draw = bracket.Draw("test", bracket.parse_blocks(WIKITEXT)[0]["rounds"])
+    cal = pd.DataFrame([{"has_draw": True, "wiki_title": "Test", "tournament_key": 1, "tournament_name": "Test",
+                         "edition": 2026, "start_date": pd.Timestamp("2026-11-01")}])
+    players = pd.DataFrame({"player_key": [1, 2, 3, 4], "player_name": ["Player A", "Player B", "Player C", "Player D"]})
+    current = pd.DataFrame({"player_key": [1, 2, 3, 4], "strength": [0.5, 0.2, 0.0, -0.3],
+                            "avg_major": [99.0, 97.0, 95.0, 93.0]})
+    elo_now = pd.DataFrame({"player_key": [1, 2, 3, 4], "elo": [1600, 1550, 1500, 1450]})
+    out = overview.draw_outputs(cal, {"Test": draw}, players, current, elo_now, None, date(2026, 11, 2),
+                                event_adjust=lambda c: pd.Series({1: 0.25}))
+    pred = out["tournament_predictions"].drop_duplicates("player_key").set_index("player_key")
+    assert (pred["mode"] == "live").all()
+    assert pred.loc[1, "strength"] == 0.75 and pred.loc[1, "base_strength"] == 0.5
+    assert pred.loc[2, "strength"] == pred.loc[2, "base_strength"] == 0.2
+    assert pred.loc[3, "form_level"] == 95.0
+
+
 def test_backtests_of_the_same_model_are_reused():
     """A finished major is simulated once per model version; later refreshes reuse it."""
     from datetime import date
