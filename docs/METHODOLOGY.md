@@ -167,6 +167,14 @@ only. Thirteen majors of 2025–2026, 529 matches:
 - adjusting to each round's format makes the chances more accurate (log loss 0.603 → 0.599);
 - the title favourite won **6 of the 13** events.
 
+**Replayed round by round.** The same 529 matches, each predicted as the live mode would have done it: the strength
+before the event plus the form at the event from the earlier rounds, with the form's weight fitted on earlier matches
+only. The favourite then won **70.5 %** (72.0 % from the second round on, 66.5 % for the Order of Merit) and the log
+loss fell from 0.599 to 0.594. The form changed the favourite in 28 matches and was right in 16 of them. The gain
+points the same way as the match-by-match test above, but on 13 events it is not yet certain, and it varies by event
+(World Matchplay 2025: 68 % → 77 %; Grand Slam 2026: 67 % → 60 %). The app keeps the pre-event predictions for
+finished majors, because the Order of Merit cannot update during an event either.
+
 <details>
 <summary>Every event</summary>
 
@@ -193,8 +201,9 @@ only. Thirteen majors of 2025–2026, 529 matches:
 
 - **Majors-only inputs** react to form only on the big stage; a player's floor results count only through the
   Order of Merit.
-- **The backtests below use the strengths before the first match** for every round; they do not include the form
-  at the event, which the live predictions add after each round. They slightly understate the live model.
+- **The backtests above use the strengths before the first match** for every round; they do not include the form
+  at the event, which the live predictions add after each round. They slightly understate the live model (see
+  "Replayed round by round").
 - **Long formats:** treating legs as independent slightly overrates heavy favourites over many legs, because players
   have good and bad days.
 - **Thirteen backtested events** are too few to judge title chances; every finished major adds one.
