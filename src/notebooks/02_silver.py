@@ -26,6 +26,7 @@ import yaml
 
 sys.path.append(os.path.abspath(".."))  # src/, for the shared analytics package
 from analytics import wiki_results
+from analytics.bracket import normalize_name
 
 with open("../../config/majors.yml") as f:
     MAJORS = yaml.safe_load(f)["majors"]  # {tournament_key: {name, wiki, mastercaller}}
@@ -165,7 +166,11 @@ print(f"history until {HISTORY_END}; Wikipedia draws after it: {wk['wiki_title']
 SPECIAL_LETTERS = str.maketrans({"ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ß": "ss"})
 
 def norm(name: str) -> str:
-    """Letters Unicode does not decompose (ł, ø, ß) are mapped first, so Białecki = Bialecki."""
+    """Matching key (bracket.normalize_name): the letters only, so Białecki = Bialecki and Jean-Michel = Jean Michel."""
+    return normalize_name(name or "")
+
+def key_seed(name: str) -> str:
+    """The text a new player's key is hashed from (the older normalisation, kept so that existing keys stay)."""
     ascii_name = unicodedata.normalize("NFKD", (name or "").translate(SPECIAL_LETTERS)).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z ]", "", ascii_name.lower()).strip()
 
@@ -193,7 +198,7 @@ def resolve(name: str, extra: str | None = None, slug: str | None = None) -> tup
             return alias_name[n], "alias"
         if n and n in by_norm:
             return by_norm[n], "orakel_name"
-    return new_key(norm(name)), "new"
+    return new_key(key_seed(name)), "new"
 
 rows = []
 if has("mastercaller_results"):

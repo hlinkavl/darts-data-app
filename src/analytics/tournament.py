@@ -8,7 +8,7 @@ where format_r converts the typical-match probability to the round's format (ana
 import numpy as np
 import pandas as pd
 
-from .bracket import Draw, normalize_name
+from .bracket import Draw, name_index, normalize_name
 from .formats import TYPICAL_FIRST_TO, match_probability
 
 N_SIMS = 10_000
@@ -40,12 +40,12 @@ def draw_strengths(draw: Draw, players: pd.DataFrame, strengths: pd.DataFrame, e
     Untracked players get a strength predicted from their Elo (linear fit on tracked players); players with
     no Elo get the 5th percentile of tracked strength.
     """
-    by_name = {normalize_name(n): k for k, n in zip(players["player_key"], players["player_name"])}
     tracked = strengths.merge(elo_now, on="player_key", how="left").dropna()
     slope, intercept = np.polyfit(tracked["elo"], tracked["strength"], 1)
     fallback = strengths["strength"].quantile(FALLBACK_QUANTILE)
     s_map = dict(zip(strengths["player_key"], strengths["strength"]))
     e_map = dict(zip(elo_now["player_key"], elo_now["elo"]))
+    by_name = name_index(players, set(s_map), set(e_map))  # a duplicate spelling: the key with data wins
 
     rows = []
     for slot, name in enumerate(draw.players):

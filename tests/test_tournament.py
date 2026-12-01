@@ -209,3 +209,19 @@ def test_oom_ranks_are_the_ranking_before_the_event():
     out = overview.add_oom_ranks(dm, cal, rankings, players)
     assert out["oom_a"].tolist()[0] == 1 and out["oom_b"].tolist()[0] == 9  # the 20 Nov ranking, not 30 Nov
     assert pd.isna(out["oom_a"].iloc[1]) and pd.isna(out["oom_b"].iloc[1])
+
+
+def test_names_match_across_spellings():
+    """Letters only: ł, double spaces, hyphens and apostrophes do not stop a match (a Wikipedia draw vs the data)."""
+    n = bracket.normalize_name
+    assert n("Sebastian Białecki") == n("Sebastian Bialecki")
+    assert n("Michael  Smith") == n("Michael Smith")
+    assert n("Chi-Jui Tseng") == n("Chi Jui Tseng") and n("Rhian O'Sullivan") == n("Rhian O Sullivan")
+    assert n("Niels Heinsøe") == n("Niels Heinsoe") and n("Luke Littler") != n("Luke Humphries")
+
+
+def test_a_duplicate_spelling_resolves_to_the_key_with_data():
+    players = pd.DataFrame({"player_key": [10, 11, 12], "player_name": ["Niels Heinsoe", "Niels Heinsøe", "Luke Littler"]})
+    assert bracket.name_index(players, {11})[bracket.normalize_name("Niels Heinsøe")] == 11
+    assert bracket.name_index(players, {10})[bracket.normalize_name("Niels Heinsoe")] == 10
+    assert bracket.name_index(players)[bracket.normalize_name("Luke Littler")] == 12

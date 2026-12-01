@@ -93,13 +93,14 @@ player_matches = spark.sql("""
 matches = spark.sql("SELECT match_key, match_date, round, winner_key, loser_key, is_major FROM darts_silver.matches").toPandas()
 rankings = spark.sql("SELECT snapshot_date, player_key, rank FROM darts_silver.rankings").toPandas()
 
-# Backtests of finished majors only change with the model: reuse the ones of the active version.
+# Backtests of finished majors only change with the model or the draw logic: reuse the ones of the active version.
 previous = {}
 for table in overview.BACKTEST_TABLES:
     full = f"darts_gold.{table}"
-    if spark.catalog.tableExists(full) and "model_version" in spark.table(full).columns:
-        previous[table] = (spark.table(full).where(f"model_version = '{version}'")
-                           .drop("computed_at", "model_version").toPandas())
+    if spark.catalog.tableExists(full) and {"model_version", "draw_logic"} <= set(spark.table(full).columns):
+        previous[table] = (spark.table(full)
+                           .where(f"model_version = '{version}' AND draw_logic = {overview.DRAW_LOGIC}")
+                           .drop("computed_at", "model_version", "draw_logic").toPandas())
 # A running event: the form at this event (an event-only input of the model) adjusts the strengths for the rest of
 # the draw, with the model's weight per point.
 beta = spark.sql(f"SELECT predictor, beta_per_unit FROM darts_gold.pi_coefficients WHERE version = '{version}'").toPandas()
@@ -125,7 +126,7 @@ if "tournament_draw_matches" in outputs and spark.catalog.tableExists("darts_gol
 if "tournament_draw_matches" in outputs:
     outputs["tournament_draw_matches"] = overview.add_oom_ranks(outputs["tournament_draw_matches"], cal, rankings, players)
 for table, df in outputs.items():
-    save(df, table)
+    save(df.assign(draw_logic=overview.DRAW_LOGIC) if table in overview.BACKTEST_TABLES else df, table)
 if "tournament_backtest_summary" in outputs:
     display(outputs["tournament_backtest_summary"])
 

@@ -65,6 +65,9 @@ def season_calendar(pages: pd.DataFrame, events: pd.DataFrame, majors: dict, tod
     return cal.sort_values("end_date", na_position="last").reset_index(drop=True), draws
 
 
+# Version of the draw logic (name matching, strengths). Raise it when that changes, so the stored backtests of the
+# active model are computed again once (2: names matched on letters only, Białecki and "Michael  Smith", Dec 2026).
+DRAW_LOGIC = 2
 BACKTEST_TABLES = {"tournament_predictions": "predictions", "tournament_draw_matches": "draw_matches",
                    "tournament_backtest_matches": "bt_matches", "tournament_backtest_summary": "bt_summary"}
 
@@ -188,8 +191,7 @@ def add_oom_ranks(draw_matches: pd.DataFrame, cal: pd.DataFrame, rankings: pd.Da
     out["oom_a"], out["oom_b"] = np.nan, np.nan
     if out.empty or rankings.empty:
         return out
-    by_name = {bracket.normalize_name(n): k for k, n in zip(players["player_key"], players["player_name"])
-               if isinstance(n, str)}
+    by_name = bracket.name_index(players, set(rankings["player_key"]))
     r = rankings.dropna(subset=["rank"]).assign(snapshot_date=lambda d: pd.to_datetime(d["snapshot_date"]))
     starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"])))
     for title, idx in out.groupby("wiki_title").groups.items():

@@ -247,7 +247,22 @@ def build_draw(title: str, wikitext: str) -> Draw | None:
     return Draw(title, rounds + finals[0]["rounds"])
 
 
+# Letters Unicode does not decompose into a base letter + accent (NFKD would drop them): Białecki = Bialecki.
+SPECIAL_LETTERS = str.maketrans({"ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "Đ": "D", "ß": "ss", "æ": "ae",
+                                 "Æ": "Ae", "œ": "oe", "Œ": "Oe", "ı": "i", "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th"})
+
+
 def normalize_name(name: str) -> str:
-    """Lower-case ASCII name for matching Wikipedia names to Orakel names."""
-    ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z ]", "", ascii_name.lower()).strip()
+    """Matching key for a player's name across sources: the letters only, lower-case ASCII. Accents, spaces,
+    hyphens and apostrophes do not matter ("Michael  Smith", "Chi-Jui Tseng", "O'Sullivan")."""
+    ascii_name = unicodedata.normalize("NFKD", (name or "").translate(SPECIAL_LETTERS)).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z]", "", ascii_name.lower())
+
+
+def name_index(players, *preferred) -> dict:
+    """normalize_name(player_name) -> player_key. The players table has a few people twice under two spellings
+    (Heinsøe / Heinsoe); then the key found in the first of the `preferred` key collections wins (the one with data)."""
+    rank = {k: tuple(k in p for p in preferred) for k in players["player_key"]}
+    rows = sorted(((rank[k], normalize_name(n), k) for k, n in zip(players["player_key"], players["player_name"])
+                   if isinstance(n, str) and n), key=lambda r: r[0])
+    return {name: key for _, name, key in rows if name}
