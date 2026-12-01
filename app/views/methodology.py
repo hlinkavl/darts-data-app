@@ -1,6 +1,8 @@
 """Methodology: how the numbers are made, shown with the live numbers of the active model. Short texts, mostly
 charts; the full write-up is docs/METHODOLOGY.md."""
 
+import math
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -20,17 +22,6 @@ CONVERSION = {"avg_major": "1 average point = 1 point", "avg_l30": "1 average po
               "elo": "100 Elo = {v:.2f} average points", "major_elo": "100 Elo = {v:.2f} average points",
               "oom_rank": "halving the rank number (#20 → #10) = {v:.2f} average points",
               "oom_momentum": "halving the rank number within a year = {v:.2f} average points"}
-
-
-def _weights_chart(coef: pd.DataFrame) -> go.Figure:
-    c = coef.sort_values("weight_pct")
-    fig = go.Figure(go.Bar(
-        x=c["weight_pct"] / 100, y=[ui.predictor_name(p).replace(" (L20)", "") for p in c["predictor"]],
-        orientation="h", marker=dict(color=ui.SERIES[0], line=dict(color=ui.SURFACE, width=2)),
-        text=[f"{w:.0f} %" for w in c["weight_pct"]], textposition="outside", textfont=dict(color=ui.TEXT_2),
-        cliponaxis=False, hovertemplate="%{y}: %{x:.0%} of the index<extra></extra>"))
-    fig = ui.layout(fig, height=60 + 52 * len(c), xaxis=dict(visible=False, range=[0, c["weight_pct"].max() / 100 * 1.25]))
-    return fig.update_layout(margin=dict(l=8, r=8, t=8, b=8))
 
 
 def _format_chart() -> go.Figure:
@@ -75,67 +66,197 @@ def _backtest_chart(bt: pd.DataFrame) -> go.Figure:
     return fig.update_layout(margin=dict(l=8, r=36, t=28, b=8))
 
 
+PART_COLORS = (ui.SERIES[0], ui.SERIES[2])  # 1 the player (blue), 2 the player at this tournament (aqua)
+HORIZON = {"oom_rank": "Long-term record", "oom_momentum": "Trend over 12 months", "avg_major": "Current level",
+           "major_runs_12m": "Results on the big stage", "form_major_l3": "Form right now"}
+INPUT_NOTES = {"oom_rank": "two years of prize money, the official ranking",
+               "avg_major": "3-dart average in the last 20 major matches",
+               "major_runs_12m": "majors of the last 12 months: quarter-final 1, semi-final 2, final 3, title 4; "
+                                 "counts only in matches on a major"}
+MD_CSS = f"""<style>
+.md-part {{border:1px solid {ui.GRID};border-left:4px solid var(--c);border-radius:12px;padding:16px 18px;
+          background:#20201f;height:100%;box-sizing:border-box}}
+.md-part .tag {{color:var(--c);font-size:0.78em;font-weight:700;letter-spacing:.06em;text-transform:uppercase}}
+.md-part h4 {{margin:2px 0 6px;padding:0;font-size:1.12em;color:{ui.TEXT}}}
+.md-part .lead {{color:{ui.TEXT_2};font-size:0.9em;line-height:1.5;margin-bottom:10px}}
+.md-in {{padding:9px 0;border-top:1px solid {ui.GRID}}}
+.md-in .top {{display:flex;justify-content:space-between;gap:10px;align-items:baseline}}
+.md-in .nm {{font-weight:600;color:{ui.TEXT}}}
+.md-in .w {{font-weight:700;color:var(--c);font-variant-numeric:tabular-nums}}
+.md-in .bar {{height:5px;border-radius:3px;background:{ui.GRID};margin:5px 0 4px;overflow:hidden}}
+.md-in .bar i {{display:block;height:100%;border-radius:3px;background:var(--c)}}
+.md-in .sub {{color:{ui.TEXT_2};font-size:0.8em;line-height:1.45}}
+.md-ex {{margin-top:12px;border-radius:10px;background:#272725;padding:12px 14px}}
+.md-ex .hd {{font-weight:600;font-size:0.9em;margin-bottom:6px;color:{ui.TEXT}}}
+.md-step {{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid {ui.GRID}}}
+.md-step .txt {{flex:1;min-width:0;font-size:0.86em;line-height:1.4}}
+.md-step .txt span {{color:{ui.TEXT_2};display:block;font-size:0.92em}}
+.md-step .chip {{flex:none;border-radius:999px;padding:3px 10px;font-size:0.82em;font-weight:700;
+                 font-variant-numeric:tabular-nums;background:#363633;color:{ui.TEXT}}}
+.md-step .chip.up {{background:{ui.SERIES[2]}33;color:#6fd3ab}}
+.md-step .chip.pi {{background:{ui.SERIES[0]}33;color:#8fbaf0}}
+.md-step .chip.down {{background:{ui.NEGATIVE}33;color:#f19a9a}}
+.md-facts {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 8px}}
+.md-fact {{border:1px solid {ui.GRID};border-radius:12px;padding:13px 15px;background:#20201f}}
+.md-fact .ic {{margin-right:8px}}
+.md-fact b {{display:block;margin:0 0 5px;color:{ui.TEXT}}}
+.md-fact div {{color:{ui.TEXT_2};font-size:0.86em;line-height:1.5}}
+.md-ex .hd {{display:flex;justify-content:space-between;gap:8px}}
+.md-ex .pl-hd {{display:none;color:{ui.TEXT_2};font-weight:400;font-size:0.9em}}
+@media (max-width: 640px) {{
+  .md-facts {{grid-template-columns:1fr}}
+  .md-part {{padding:14px 14px}}
+  .md-step .pl {{display:none}}
+  .md-ex .pl-hd {{display:inline}}
+}}
+</style>"""
+
+
+def _input_row(r, color: str) -> str:
+    factor = r.avg_points_per_unit * (100 if r.predictor in ("elo", "major_elo")
+                                      else 0.693 if r.predictor in ("oom_rank", "oom_momentum") else 1)
+    sub = " · ".join(s for s in (HORIZON.get(r.predictor), INPUT_NOTES.get(r.predictor)) if s)
+    conv = CONVERSION.get(r.predictor, "{v:.2f}").format(v=factor)
+    return (f"<div class='md-in' style='--c:{color}'><div class='top'><span class='nm'>{ui.predictor_name(r.predictor)}"
+            f"</span><span class='w'>{r.weight_pct:.0f} %</span></div>"
+            f"<div class='bar'><i style='width:{min(r.weight_pct, 100):.0f}%'></i></div>"
+            f"<div class='sub'>{sub}{'<br>' if sub else ''}{conv}</div></div>")
+
+
+def _signed(x: float, digits: int = 1) -> str:
+    return f"{x:+.{digits}f}".replace("-", "−")
+
+
+def _top_player() -> pd.Series | None:
+    pi = data.current_pi()
+    pi = pi.dropna(subset=["avg_major", "pi"]) if len(pi) else pi
+    return pi.iloc[0] if len(pi) else None
+
+
+def _step(title: str, how: str, chip: str, kind: str = "") -> str:
+    return (f"<div class='md-step'><div class='txt'><b>{title}</b><span>{how}</span></div>"
+            f"<div class='chip {kind}'>{chip}</div></div>")
+
+
+def _pi_example(coef: pd.DataFrame) -> str:
+    """Today's number one: the PI inputs and what the PI means."""
+    top = _top_player()
+    if top is None:
+        return ""
+    preds = set(coef["predictor"])
+    rows = []
+    if "oom_rank" in preds and pd.notna(top.get("oom_rank")):
+        rows.append(_step("PDC Order of Merit", "the official ranking", f"#{math.exp(-float(top['oom_rank'])):.0f}"))
+    rows.append(_step("3-dart average on majors", "the last 20 major matches", f"{float(top['avg_major']):.1f}"))
+    if "major_runs_12m" in preds and pd.notna(top.get("major_runs_12m")):
+        rows.append(_step("Major Run Points", "the majors of the last 12 months",
+                          f"{float(top['major_runs_12m']):.0f}"))
+    p = float(top["pi"]) / 10
+    rows.append(_step("Together",
+                      f"wins {p:.0%} of typical matches against an average top-32 player".replace("%", " %"),
+                      f"PI {float(top['pi']):.2f}", "pi"))
+    return f"<div class='md-ex'><div class='hd'>Example: {top['player_name']} today</div>{''.join(rows)}</div>"
+
+
+def _form_example(coef: pd.DataFrame) -> str:
+    """A worked example on today's number one: the form after rounds 1 and 2 and what it does to the chances.
+    Assumes a played match replaces one at the usual level among the last 20 major matches."""
+    beta = dict(zip(coef["predictor"], coef["beta_per_unit"]))
+    top = _top_player()
+    if top is None or "event_form" not in beta or "avg_major" not in beta:
+        return ""
+    name, level, base = top["player_name"], float(top["avg_major"]), ui.strength(float(top["pi"]))
+
+    def plays_like(level_change: float, form: float, kind: str) -> tuple[str, str]:
+        pi = 10 / (1 + math.exp(-(base + beta["avg_major"] * level_change + beta["event_form"] * form)))
+        return f"<span class='pl'>plays like </span>PI {pi:.2f}", kind
+
+    good, bad = level + 6, level - 6
+    f_good, f_bad = (good - (level + 0.3)) / 3, (bad - (level - 0.3)) / 3
+    f_two = (level + 5 - (level + 0.5)) * 2 / 4
+    return ("<div class='md-ex'><div class='hd'>Example: " + name + " at the next major"
+            "<span class='pl-hd'>plays like</span></div>"
+            + _step("Round 1", f"Usual level {level:.1f} (the last 20 major matches). No match played yet: form 0, "
+                    "only the PI counts.", *plays_like(0, 0, ""))
+            + _step(f"Round 2, after winning round 1 with {good:.1f}",
+                    f"Usual level ≈ {level + 0.3:.1f} (round 1 is now one of the 20). "
+                    f"Form ({good:.1f} − {level + 0.3:.1f}) × 1/3 = {_signed(f_good)}", *plays_like(0.3, f_good, "up"))
+            + _step(f"Round 2, after winning round 1 with {bad:.1f}",
+                    f"Form ({bad:.1f} − {level - 0.3:.1f}) × 1/3 = {_signed(f_bad)}", *plays_like(-0.3, f_bad, "down"))
+            + _step(f"Round 3, after {good:.1f} and {level + 4:.1f}",
+                    f"Form ({level + 5:.1f} − {level + 0.5:.1f}) × 2/4 = {_signed(f_two, 2)}",
+                    *plays_like(0.5, f_two, "up"))
+            + "</div>")
+
+
+def _parts(coef: pd.DataFrame) -> None:
+    order = {p: i for i, p in enumerate(HORIZON)}
+    player = sorted((r for r in coef.itertuples() if r.predictor != "event_form"),
+                    key=lambda r: order.get(r.predictor, len(order)))
+    event = [r for r in coef.itertuples() if r.predictor == "event_form"]
+    c1, c2 = PART_COLORS
+    one = (f"<div class='md-part' style='--c:{c1}'><div class='tag'>Part 1 · the player</div>"
+           "<h4>Performance Index (PI)</h4>"
+           "<div class='lead'>A number from 0 to 10: ten times the chance to beat an average top-32 player in a "
+           "typical match on a major (first to 6 legs). 5 is an average top-32 player, 7 wins 70 % against one. "
+           "Updated every night.</div>" + "".join(_input_row(r, c1) for r in player) + _pi_example(coef) + "</div>")
+    two = ""
+    if event:
+        two = (f"<div class='md-part' style='--c:{c2}'><div class='tag'>Part 2 · the player at this tournament</div>"
+               "<h4>Form at This Event</h4>"
+               "<div class='lead'>Only while a tournament is running. The average of all the player's matches at "
+               "this tournament so far, minus the player's usual level. One match says little, so the form counts a third "
+               "after one match, half after two and two thirds after four. It moves the chances at this tournament, "
+               "never the PI.</div>" + _input_row(event[0], c2) + _form_example(coef) + "</div>")
+    st.markdown(MD_CSS + f"<div class='mc-grid-2' style='align-items:stretch'>{one}{two}</div>",
+                unsafe_allow_html=True)
+    st.caption(f"Shares of the model and what each input is worth in 3-dart-average points. Model "
+               f"{data.active_version()}.")
+
+
+def _facts(items: list[tuple[str, str, str]]) -> None:
+    st.markdown("<div class='md-facts'>" + "".join(
+        f"<div class='md-fact'><b><span class='ic'>{ic}</span>{title}</b><div>{text}</div></div>"
+        for ic, title, text in items) + "</div>", unsafe_allow_html=True)
+
+
 def render() -> None:
     st.title("📖 Methodology")
     coef = data.versioned("pi_coefficients")
     if coef.empty:
         st.warning("No model yet.")
         return
-    # Two parts: the player (the PI, from the long term to right now) and the player at this tournament.
-    horizon = {"oom_rank": "Long-term record", "oom_momentum": "Trend over 12 months", "avg_major": "Current level",
-               "major_runs_12m": "Results on the big stage", "form_major_l3": "Form right now"}
-    order = {p: i for i, p in enumerate(horizon)}
-
-    def line(r) -> str:
-        factor = r.avg_points_per_unit * (100 if r.predictor in ("elo", "major_elo")
-                                          else 0.693 if r.predictor in ("oom_rank", "oom_momentum") else 1)
-        what = f"{horizon[r.predictor]}: " if r.predictor in horizon else ""
-        return (f"- {what}**{ui.predictor_name(r.predictor)}**, {r.weight_pct:.0f} % "
-                f"<span style='color:{ui.TEXT_2}'>({CONVERSION.get(r.predictor, '{v:.2f}').format(v=factor)})</span>")
-    player = [line(r) for r in sorted(coef.itertuples(), key=lambda r: order.get(r.predictor, len(order)))
-              if r.predictor != "event_form"]
-    event = coef[coef["predictor"] == "event_form"]
-    text, chart = st.columns([3, 2], gap="large")
-    text.markdown(
-        "The model has **two parts**: how strong a player is, and how the player is doing **at this tournament**.\n\n"
-        "**1. The player: the Performance Index (PI).** Every top player gets a number from 0 to 10: ten times the "
-        "chance to beat an average top-32 player in a typical match on a major (first to 6 legs). 5 is an average "
-        f"top-32 player, 7 wins 70 % against one. It combines {len(player)} inputs:\n\n" + "\n".join(player) + "\n\n"
-        + ("Major Run Points: how far the player got at the majors of the last 12 months (quarter-final 1, "
-           "semi-final 2, final 3, title 4). They count only in matches on a major.\n\n"
-           if "major_runs_12m" in set(coef["predictor"]) else "")
-        + (f"**2. The player at this tournament: Form at This Event**, {event['weight_pct'].iloc[0]:.0f} % "
-           f"<span style='color:{ui.TEXT_2}'>({CONVERSION['event_form'].format(v=event['avg_points_per_unit'].iloc[0])})"
-           "</span>. Once a tournament is running, the model compares a player's average in its matches so far with "
-           "the usual level. A player in great shape gets better chances in the next rounds, one below par worse. It "
-           "only moves the chances at that tournament, not the PI.\n\n"
-           "*Example (1 Dec 2026):* Luke Littler's usual level is 104.1, the average of his last 20 major matches. In "
-           "his first match at the World Championship his form is 0: only his PI of 8.18 counts. If he wins it with "
-           "a 110.1 average, his usual level becomes about 104.4 and before round 2 his form is "
-           "(110.1 − 104.4) × 1/3 ≈ +1.9 points. One match says little, so it counts a third; after two matches "
-           "half, after four two thirds. +1.9 points of form make him play the next round like a PI of about 8.45.\n\n"
-           if len(event) else "")
-        + "**How the model was built (1 Dec 2026):** it starts from the official Order of Merit and adds an input only "
-        "if it clearly improves the predictions on majors in a test where every match is predicted from earlier "
-        "matches only. Inputs that added nothing were left out: the Order of Merit momentum, the recent form over 3 "
-        "matches (the form at this event covers it), prize money, checkout percentages and others.\n\n"
-        "**The weights** (how much each input matters) are learned from **all matches** between the top 150 players "
-        "since 2021, about 16,000. **A player's numbers** come from **major matches** and the official ranking, so "
-        "they stay up to date now that new results come only from the majors.\n\n"
-        "From the model the app computes:\n\n"
-        "- **Head to head:** the chance of any match from the two players' PIs (and their form at a running event), "
-        "adjusted to its length: longer matches favour the stronger player.\n"
-        "- **Tournament chances:** each player's chance to reach every round and win the title, from 10,000 "
-        "simulations of the draw; during an event the played matches are fixed.\n"
-        "- **Effective Average:** the whole strength as one 3-dart average, shown in each player's PI breakdown.",
-        unsafe_allow_html=True)
-    with chart:
-        st.plotly_chart(_weights_chart(coef), width="stretch", config={"displayModeBar": False})
-        st.caption(f"Share of the model. Model {data.active_version()}.")
+    st.markdown(f"<p style='color:{ui.TEXT_2};font-size:1.05em;margin-top:-6px'>The model has two parts: how strong "
+                "a player is, and how the player is doing at this tournament.</p>", unsafe_allow_html=True)
+    _parts(coef)
     with st.expander("Why is the average top-32 Order of Merit rank #13, not #16?"):
         st.markdown("The model reads the rank on a log scale: #1 → #2 counts as much as #10 → #20, because at the top "
                     "one place means a lot. On that scale ranks 1 to 32 average to about #13 (their geometric mean).")
 
+    st.divider()
+    st.subheader("How the model was built")
+    _facts([("🧱", "From the Order of Merit up",
+             "Built on 1 Dec 2026: it starts from the official ranking and adds an input only if it clearly improves "
+             "the predictions on majors, every match predicted from earlier matches only."),
+            ("⚖️", "Weights from about 16,000 matches",
+             "How much each input matters is learned from all matches between the top 150 players since 2021."),
+            ("🎯", "Numbers from the majors",
+             "A player's numbers come from major matches and the official ranking, so they stay up to date now "
+             "that new results come only from the majors.")])
+    st.caption("Left out because they added nothing: the Order of Merit momentum, the recent form over 3 matches (the "
+               "form at this event covers it), prize money, checkout percentages and others.")
+
+    st.subheader("What the app computes from it")
+    _facts([("🆚", "Head to head",
+             "The chance of any match from the two players' PIs (and their form at a running event), adjusted to its "
+             "length: longer matches favour the stronger player."),
+            ("🏆", "Tournament chances",
+             "Each player's chance to reach every round and win the title, from 10,000 simulations of the draw; "
+             "during an event the played matches are fixed."),
+            ("📊", "Effective Average",
+             "The whole strength as one 3-dart average, shown in each player's PI breakdown.")])
+
+    st.divider()
     left, right = st.columns(2, gap="large")
     with left:
         st.subheader("Better than the official ranking?")
@@ -154,6 +275,7 @@ def render() -> None:
                        f"matches; the title favourite won {int((bt['champion_rank_by_p_title'] == 1).sum())} of "
                        f"{len(bt)} events.")
 
+    st.divider()
     left, right = st.columns(2, gap="large")
     with left:
         st.subheader("Match length matters")
