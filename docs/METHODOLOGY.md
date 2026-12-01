@@ -188,13 +188,13 @@ Every finished major is predicted again as if before its first dart: strengths a
 only. Thirteen majors of 2025–2026, 529 matches:
 
 - the pre-match favourite won **69.8 %** of matches; the higher-ranked player in the Order of Merit won 66.7 %;
-- adjusting to each round's format makes the chances more accurate (log loss 0.603 → 0.599);
+- adjusting to each round's format makes the chances more accurate (log loss 0.601 → 0.596);
 - the title favourite won **6 of the 13** events.
 
 **Replayed round by round.** The same 529 matches, each predicted as the live mode would have done it: the strength
 before the event plus the form at the event from the earlier rounds, with the form's weight fitted on earlier matches
 only. The favourite then won **70.5 %** (72.0 % from the second round on, 66.5 % for the Order of Merit) and the log
-loss fell from 0.599 to 0.594. The form changed the favourite in 28 matches and was right in 16 of them. The gain
+loss fell from 0.596 to 0.591. The form changed the favourite in 28 matches and was right in 16 of them. The gain
 points the same way as the match-by-match test above, but on 13 events it is not yet certain, and it varies by event
 (World Matchplay 2025: 68 % → 77 %; Grand Slam 2026: 67 % → 60 %). The app keeps the pre-event predictions for
 finished majors, because the Order of Merit cannot update during an event either.
@@ -204,7 +204,7 @@ finished majors, because the Order of Merit cannot update during an event either
 
 | Event | Matches | Favourite won | Champion | Champion's chance before the event (rank) |
 |---|---|---|---|---|
-| Players Championship Finals 2026 | 63 | 59 % | Martin Schindler | 0.9 % (19) |
+| Players Championship Finals 2026 | 63 | 59 % | Martin Schindler | 0.9 % (17) |
 | Grand Slam 2026 (knockout stage) | 15 | 67 % | Gerwyn Price | 10.3 % (3) |
 | European Championship 2026 | 31 | 58 % | Ross Smith | 2.2 % (7) |
 | World Series Finals 2026 | 31 | 74 % | Ross Smith | 0.7 % (13) |
@@ -212,7 +212,7 @@ finished majors, because the Order of Merit cannot update during an event either
 | World Matchplay 2026 | 30 | 83 % | Luke Littler | 53.2 % (1) |
 | World Championship 2026 | 126 | 75 % | Luke Littler | 67.4 % (1) |
 | Players Championship Finals 2025 | 63 | 70 % | Luke Littler | 39.6 % (1) |
-| Grand Slam 2025 (knockout stage) | 15 | 73 % | Luke Littler | 53.6 % (1) |
+| Grand Slam 2025 (knockout stage) | 15 | 73 % | Luke Littler | 53.4 % (1) |
 | European Championship 2025 | 31 | 61 % | Gian van Veen | 3.0 % (7) |
 | World Series Finals 2025 | 31 | 71 % | Michael van Gerwen | 2.1 % (10) |
 | World Grand Prix 2025 | 31 | 68 % | Luke Littler | 41.0 % (1) |
@@ -231,5 +231,10 @@ finished majors, because the Order of Merit cannot update during an event either
 - **Long formats:** treating legs as independent slightly overrates heavy favourites over many legs, because players
   have good and bad days.
 - **Thirteen backtested events** are too few to judge title chances; every finished major adds one.
+- **Single events swing a lot.** From September to November 2026 the model's favourite won 65.5 % of 171 matches,
+  the Order of Merit's 67.8 % (before that: 71.8 % against 66.2 %). Checked on 1 Dec 2026: the averages behind it
+  are complete and consistent; the gap comes from eight upsets of favourites above 80 %, all of them also the Order
+  of Merit's favourite (four of them Luke Littler), and from 14 matches where the two disagreed, mostly close to
+  50:50.
 - **Only the top 150** are tracked; other players are rated only from their matches against them.
 - Throwing first and "two clear legs" are ignored.
