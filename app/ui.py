@@ -204,6 +204,8 @@ CSS = f"""
 body:has(.st-key-player input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"],
 body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"] {{display:none !important}}
 
+.pc-card {{padding:7px 10px;margin:6px 0}}
+@media (min-width: 641px) {{ .pc-card {{padding:19px 12px;margin:9px 0}} .pc-card:first-child {{margin-top:0}} }}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
 .mc-grid-2 {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}}
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}

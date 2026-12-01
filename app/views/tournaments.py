@@ -414,9 +414,10 @@ def _next_round(draw: pd.DataFrame, match) -> str:
 
 
 def _player_card(photos: dict, name: str, tag: str, main: str, main_color: str, detail: str) -> str:
-    """A compact card: photo, name with a tag, then the key number and a detail on one line (it wraps on a phone)."""
-    return (f"<div style='display:flex;align-items:center;gap:10px;border:1px solid {ui.GRID};border-radius:10px;"
-            f"padding:7px 10px;margin:6px 0'>{_avatar(photos, name, 36)}<div style='min-width:0;line-height:1.35'>"
+    """A card: photo, name with a tag, then the key number and a detail on one line (it wraps on a phone). Taller on a
+    desktop (ui.CSS .pc-card), where the column sits level with the tournament card."""
+    return (f"<div class='pc-card' style='display:flex;align-items:center;gap:10px;border:1px solid {ui.GRID};"
+            f"border-radius:10px'>{_avatar(photos, name, 36)}<div style='min-width:0;line-height:1.35'>"
             f"<div><b>{escape(name)}</b> <span style='color:{ui.TEXT_2};font-size:0.82em'>{escape(tag)}</span></div>"
             f"<div style='font-size:0.85em'><b style='color:{main_color}'>{main}</b>"
             f"<span style='color:{ui.TEXT_2}'> · {detail}</span></div></div></div>")
