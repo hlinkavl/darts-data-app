@@ -146,8 +146,34 @@ def test_played_match_keeps_its_chance_from_before():
     new = pd.DataFrame([{**base, "slot": 0, "mode": "live", "winner": "B", "p_a": 0.50},   # played since: frozen
                         {**base, "slot": 1, "mode": "live", "winner": None, "p_a": 0.62},  # still open: new value
                         {**base, "slot": 2, "mode": "live", "winner": "A", "p_a": 0.55}])  # never seen open: as is
-    out = overview.freeze_played(new, old).set_index("slot")["p_a"]
+    out = overview.prematch_chances(new, old).set_index("slot")["p_a"]
     assert out.to_dict() == {0: 0.47, 1: 0.62, 2: 0.55}
+
+
+def test_match_decided_between_two_refreshes_uses_the_form_from_the_same_day():
+    """Round 1 and round 2 on the same day: the round-2 match was never seen open. Its chance comes from the previous
+    refresh's strengths without form plus the form from the round-1 match only (not from round 2 itself)."""
+    from analytics import overview
+    from analytics.formats import match_probability
+    meta = {"wiki_title": "PCF", "tournament_key": 9, "mode": "live", "first_to": 6, "unit": "legs"}
+    old = pd.DataFrame([{**meta, "round_order": 1, "slot": 0, "player_a": "A", "player_b": "C", "winner": None, "p_a": 0.6},
+                        {**meta, "round_order": 1, "slot": 1, "player_a": "B", "player_b": "D", "winner": None, "p_a": 0.6}])
+    new = pd.DataFrame([{**meta, "round_order": 1, "slot": 0, "player_a": "A", "player_b": "C", "winner": "A", "p_a": 0.9},
+                        {**meta, "round_order": 1, "slot": 1, "player_a": "B", "player_b": "D", "winner": "B", "p_a": 0.9},
+                        {**meta, "round_order": 2, "slot": 0, "player_a": "A", "player_b": "B", "winner": "A", "p_a": 0.9}])
+    old_pred = pd.DataFrame({"wiki_title": "PCF", "mode": "pre-tournament", "player_name": ["A", "B", "C", "D"],
+                             "player_key": [1, 2, 3, 4], "strength": [0.5, 0.2, 0.0, 0.0],
+                             "base_strength": [0.5, 0.2, 0.0, 0.0], "form_level": [95.0, 95.0, 95.0, 95.0]})
+    day = pd.Timestamp("2026-11-27")
+    pm = pd.DataFrame({"match_key": [3, 1, 2, 3], "player_key": [1, 1, 2, 2], "opponent_key": [2, 3, 4, 1],
+                       "tournament_key": 9, "match_date": day, "round": ["Last 32", "Last 64", "Last 64", "Last 32"],
+                       "points": [360.0, 330.0, 300.0, 240.0], "darts": [9.0] * 4})
+    cal = pd.DataFrame({"wiki_title": ["PCF"], "start_date": [day]})
+    out = overview.prematch_chances(new, old, old_pred, pm, cal, beta_event=0.1).set_index(["round_order", "slot"])["p_a"]
+    assert out[(1, 0)] == 0.6 and out[(1, 1)] == 0.6                    # seen open: kept
+    f_a, f_b = (110 - 95) / 3, (100 - 95) / 3                           # one earlier match each, shrunk 1 / (1 + 2)
+    s = (0.5 + 0.1 * f_a) - (0.2 + 0.1 * f_b)
+    assert abs(out[(2, 0)] - match_probability(1 / (1 + np.exp(-s)), 6, "legs")) < 1e-12
 
 
 def test_oom_ranks_are_the_ranking_before_the_event():

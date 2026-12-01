@@ -151,8 +151,11 @@ players from their PI, others estimated from their Elo, and players without any 
 
 **The simulation** plays the whole draw 10,000 times with each match's chance in its round's format. How often a
 player reaches each round gives the chances shown in the app. During an event, played matches are fixed and only
-the rest is simulated again, with every player's form at this event added to their strength. A played match keeps the
-chance it had before it was played.
+the rest is simulated again, with every player's form at this event added to their strength. The app updates once a
+night, and a played match keeps the chance it had before it was played. When a match was set up and played on the same
+day (several rounds a day, as at the Players Championship Finals), its chance is worked out afterwards the same way:
+the strength from that morning plus the form from all the player's earlier matches at the event, earlier rounds of
+that day included, never the match itself.
 
 **Covered:** knockout draws (World Championship from 2026, World Matchplay, World Grand Prix, European
 Championship, World Series Finals, Grand Slam knockout stage, Players Championship Finals). **Not covered:** group
