@@ -204,6 +204,12 @@ CSS = f"""
 body:has(.st-key-player input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"],
 body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"] {{display:none !important}}
 
+/* The tournament picker: a clear control, set apart from the first section below it */
+.st-key-event label p {{font-size:0.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:{TEXT_2}}}
+.st-key-event .react-aria-ComboBox > div {{border:1px solid {SERIES[0]}99;background:#262624;border-radius:10px;
+                                              min-height:44px}}
+.st-key-event .react-aria-ComboBox > div:hover {{border-color:{SERIES[0]}}}
+@media (min-width: 641px) {{ .st-key-event {{max-width:640px;margin-bottom:1.6rem}} .st-key-event input {{font-weight:600}} }}
 .sec-div {{border:none;border-top:1px solid {GRID};margin:1.1rem 0 0.2rem}}
 @media (min-width: 641px) {{ .sec-div {{margin:2rem 0 0.6rem}} }}
 .pc-card {{padding:7px 10px;margin:6px 0}}
@@ -230,7 +236,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   [data-testid="stMainBlockContainer"] h3 {{font-size:1.15rem}}
   .vs-centre {{min-width:58px}}
   .br-col {{flex:0 0 calc(50% - 7px) !important;min-width:0 !important}}
-  .st-key-event [data-baseweb='select'] * {{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+  .st-key-event .react-aria-ComboBox * {{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
