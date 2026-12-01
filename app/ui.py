@@ -204,6 +204,8 @@ CSS = f"""
 body:has(.st-key-player input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"],
 body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"] {{display:none !important}}
 
+.sec-div {{border:none;border-top:1px solid {GRID};margin:1.1rem 0 0.2rem}}
+@media (min-width: 641px) {{ .sec-div {{margin:2rem 0 0.6rem}} }}
 .pc-card {{padding:7px 10px;margin:6px 0}}
 @media (min-width: 641px) {{ .pc-card {{padding:19px 12px;margin:9px 0}} .pc-card:first-child {{margin-top:0}} }}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
@@ -362,6 +364,11 @@ def show_all_button(state: str, list_key: str, total: int, top_n: int) -> None:
             st.session_state[f"{list_key}_top"] = True
 
     st.button(f"Show top {top_n}" if show_all else f"Show all {total} players", key=f"{state}_button", on_click=toggle)
+
+
+def section_divider() -> None:
+    """A thin line between the main sections of a page, with more room around it on a desktop (ui.CSS .sec-div)."""
+    st.markdown("<hr class='sec-div'>", unsafe_allow_html=True)
 
 
 def bar(share: float) -> str:

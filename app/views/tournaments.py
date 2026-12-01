@@ -750,13 +750,16 @@ def render() -> None:
                     _beat_the_odds(pr, draw, photos)
                 else:
                     _on_the_rise(pr, draw, ev["mode"], photos)
+            ui.section_divider()
             _chance_lists(pr, ev["mode"], photos, f"{ev['title']}_{ev['mode']}")
+            ui.section_divider()
             if draw.empty:
                 st.info("The draw is not published yet.")
             else:
                 late = draw["round_order"].nunique() > BRACKET_ROUNDS
                 st.subheader("Road to the final" if late else "The draw")
                 _bracket(draw, pr)
+                ui.section_divider()
                 st.subheader("Match predictions")
                 _match_details(draw, photos, f"{ev['title']}_{ev['mode']}", _upcoming_info())
     with tab_season:
