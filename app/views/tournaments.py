@@ -178,15 +178,19 @@ def _bar_rows(rows: list[tuple[str, float, int]]) -> str:
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
     """How often the pre-match pick won: the model against the Order of Merit as bars, the better one green; then the
     same over all backtested majors in one line."""
-    label = f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Pre-match favourite won</div>"
+    label = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Pre-match favourite won · "
+             f"<b style='color:{ui.TEXT}'>this event</b></div>")
     if not picks:
         body = (f"<div style='color:{ui.TEXT_2};font-size:0.85em'>Model vs Order of Merit appears once the first "
                 "matches are played.</div>")
     else:
         n, model, oom = picks
         body = _bar_rows([("Model (PI)", model, n)] + ([("Order of Merit", oom, n)] if oom is not None else []))
+    # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
+    body += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>{OOM_PICK_HELP}</div>"
     if all_picks and all_picks[2] is not None:
-        # The long run, set apart: over all backtested majors, and by how much the better pick wins more often.
+        # The long run, set apart below a divider: over all backtested majors, and by how much the better pick wins
+        # more often.
         an, am, ao = all_picks
         lead = 100 * (am - ao) / an
         who = "model" if lead >= 0 else "Order of Merit"
@@ -194,16 +198,16 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
         def val(v, best):
             return (f"<b style='color:{ui.TEXT}'>{100 * v / an:.1f}&nbsp;%</b>" if best
                     else f"<span style='color:{ui.TEXT_2}'>{100 * v / an:.1f}&nbsp;%</span>")
-        body += (f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;"
-                 f"background:rgba(25,158,112,0.12);border-radius:8px;padding:8px 10px;margin-top:10px'>"
-                 f"<div style='min-width:0;font-size:0.85em'><div style='color:{ui.TEXT_2};font-size:0.9em'>"
-                 f"All {events} backtested majors</div><div>Model {val(am, am >= ao)} "
-                 f"<span style='color:{ui.TEXT_2}'>vs</span> {val(ao, ao > am)} Order of Merit</div></div>"
+        body += (f"<div style='border-top:1px dashed {ui.GRID};margin-top:9px;padding-top:8px'>"
+                 f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:5px'>"
+                 f"<b style='color:{ui.TEXT}'>All {events} backtested majors</b> · {an}&nbsp;matches</div>"
+                 f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;"
+                 f"background:rgba(25,158,112,0.12);border-radius:8px;padding:6px 10px'>"
+                 f"<div style='min-width:0;font-size:0.85em'>Model {val(am, am >= ao)} "
+                 f"<span style='color:{ui.TEXT_2}'>vs</span> {val(ao, ao > am)} Order of Merit</div>"
                  f"<div style='text-align:center;flex:none'><div style='background:{BETTER};color:#fff;border-radius:999px;"
                  f"padding:2px 10px;font-weight:700;font-size:0.8em;white-space:nowrap'>+{abs(lead):.1f} pts</div>"
-                 f"<div style='color:{ui.TEXT_2};font-size:0.7em;margin-top:2px'>for the {who}</div></div></div>")
-    # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
-    body += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>{OOM_PICK_HELP}</div>"
+                 f"<div style='color:{ui.TEXT_2};font-size:0.7em;margin-top:1px'>for the {who}</div></div></div></div>")
     return label + body
 
 
