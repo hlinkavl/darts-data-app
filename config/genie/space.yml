@@ -15,7 +15,8 @@ tables:
       effective_average: {description: "The player's whole strength in 3-dart-average points", synonyms: [EA]}
       avg_major: {description: "3-dart average over the last 20 matches on majors (the PI's average input)", synonyms: [average, 3-dart average]}
       form_major: {description: "Average of the last 6 major matches minus the last 20 (not in the PI)"}
-      form_major_l3: {description: "Recent form: average of the last 3 major matches minus the last 20 (in the PI since 22 Nov 2026)", synonyms: [form, recent form, current form]}
+      form_major_l3: {description: "Recent form: average of the last 3 major matches minus the last 20 (shown in the app; in the PI 22 Nov - 1 Dec 2026)", synonyms: [form, recent form, current form]}
+      major_runs_12m: {description: "Major Run Points: how far the player got at the majors of the last 12 months (quarter-final 1, semi-final 2, final 3, title 4); a PI input since 1 Dec 2026", synonyms: [major runs, run points, big-stage results]}
       avg_l30: {description: "3-dart average over the last 30 matches of any event; frozen since Nov 2026 (only majors are added since then)"}
       elo: {description: "Opponent-Weighted Elo rating", synonyms: [Elo]}
   - identifier: workspace.darts_gold.player_recent_matches

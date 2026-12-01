@@ -69,15 +69,34 @@ BACKTEST_TABLES = {"tournament_predictions": "predictions", "tournament_draw_mat
                    "tournament_backtest_matches": "bt_matches", "tournament_backtest_summary": "bt_summary"}
 
 
+def event_form_now(player_matches: pd.DataFrame, level: pd.DataFrame, tournament_key, start) -> pd.Series:
+    """The form at a running event (features.EVENT_FORM_SHRINK, as in the model): each player's 3-dart average in
+    the event's matches played so far minus the usual level (level: player_key, avg_major), shrunk by n / (n + 2).
+    Indexed by player_key."""
+    from .features import EVENT_FORM_SHRINK
+    pm = player_matches[(player_matches["tournament_key"] == tournament_key)
+                        & (pd.to_datetime(player_matches["match_date"]) >= pd.Timestamp(start))
+                        & player_matches["darts"].notna()]
+    if pm.empty:
+        return pd.Series(dtype=float)
+    g = pm.groupby("player_key").agg(p=("points", "sum"), d=("darts", "sum"), n=("darts", "size"))
+    lv = level.set_index("player_key")["avg_major"].reindex(g.index)
+    form = (3 * g["p"] / g["d"] - lv) * g["n"] / (g["n"] + EVENT_FORM_SHRINK)
+    return form.dropna()
+
+
 def draw_outputs(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, current: pd.DataFrame,
                  elo_latest: pd.DataFrame, strength_history: Callable[[], object], today: date,
-                 previous: dict[str, pd.DataFrame] | None = None) -> dict[str, pd.DataFrame]:
+                 previous: dict[str, pd.DataFrame] | None = None,
+                 event_adjust: Callable[[object], pd.Series] | None = None) -> dict[str, pd.DataFrame]:
     """Simulations for every parsed draw: backtests for finished events (strengths as of the start date, from
     strength_history() built lazily), predictions for the others (current strengths; live if matches were played).
 
     current: player_key, strength (current PI model, major strength). elo_latest: player_key, elo.
     previous: the earlier output of the same model version; a finished event found there is reused as it is (a
     backtest only changes with the model), so a daily refresh does not simulate the past again.
+    event_adjust: for a running event (a calendar row), each player's strength change from the form at this event
+    (player_key -> log-odds); the rest of the draw is simulated with it.
     """
     history = None
     collected = {"predictions": [], "draw_matches": [], "bt_matches": [], "bt_summary": []}
@@ -115,6 +134,10 @@ def draw_outputs(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, current:
             mode, as_of = ("live" if played else "pre-tournament"), pd.Timestamp(today)
 
         slots = tournament.draw_strengths(draw, players, strengths, elo_now)
+        if mode == "live" and event_adjust is not None:
+            adjust = event_adjust(c)
+            if adjust is not None and len(adjust):
+                slots["strength"] = slots["strength"] + slots["player_key"].map(adjust).fillna(0.0).to_numpy()
         sim = tournament.simulate(draw, slots, fix_played=(mode == "live"))
         seeds = [s for m in draw.rounds[0].matches for s in (m.seed_a, m.seed_b)]
         sim = sim.merge(slots[["slot", "player_key", "strength", "source"]], on="slot")

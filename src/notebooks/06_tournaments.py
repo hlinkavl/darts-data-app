@@ -85,7 +85,7 @@ display(cal)
 # COMMAND ----------
 
 player_matches = spark.sql("""
-    SELECT match_key, player_key, opponent_key, match_date, round, tournament_key, is_major, won, category,
+    SELECT match_key, player_key, opponent_key, match_date, round, event_key, tournament_key, is_major, won, category,
            points, darts, first9_points, first9_darts, checkouts_hit, checkout_attempts, one_eighties,
            score_for, score_against
     FROM darts_silver.player_matches
@@ -100,10 +100,18 @@ for table in overview.BACKTEST_TABLES:
     if spark.catalog.tableExists(full) and "model_version" in spark.table(full).columns:
         previous[table] = (spark.table(full).where(f"model_version = '{version}'")
                            .drop("computed_at", "model_version").toPandas())
+# A running event: the form at this event (an event-only input of the model) adjusts the strengths for the rest of
+# the draw, with the model's weight per point.
+beta = spark.sql(f"SELECT predictor, beta_per_unit FROM darts_gold.pi_coefficients WHERE version = '{version}'").toPandas()
+beta_event = dict(zip(beta["predictor"], beta["beta_per_unit"])).get("event_form")
+event_adjust = None
+if beta_event is not None:
+    def event_adjust(c):
+        return beta_event * overview.event_form_now(player_matches, current, c.tournament_key, c.start_date)
 outputs = overview.draw_outputs(
     cal, draws, players, current, elo_latest,
     strength_history=lambda: pipeline.StrengthHistory(player_matches, matches, predictors, elo_params, rankings=rankings),
-    today=today, previous=previous)
+    today=today, previous=previous, event_adjust=event_adjust)
 # A played match keeps its chance from before it was played (today's PI already includes its result).
 if "tournament_draw_matches" in outputs and spark.catalog.tableExists("darts_gold.tournament_draw_matches"):
     outputs["tournament_draw_matches"] = overview.freeze_played(

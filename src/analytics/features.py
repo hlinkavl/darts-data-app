@@ -47,23 +47,35 @@ CANDIDATES = {
     "top32_share_5y": "Time in the Top 32 (5 years)",
     "oom_best_3y": "Best Order of Merit Rank (3 years)",
     "oom_momentum": "Order of Merit Momentum (12 months)",
+    # Added 2026-12-01 (model rebuilt from the Order of Merit up, see LIVE_CANDIDATES):
+    "major_runs_12m": "Major Run Points (12 months)",
+    "event_form": "Form at This Event",
 }
-# The candidates the live model may choose from: inputs that new data (majors from Wikipedia, the Order of Merit)
-# keeps up to date. The others are kept for the published history of the selection.
-LIVE_CANDIDATES = ["avg_major", "form_major", "form_major_l3", "major_elo", "major_experience", "oom_rank", "major_qf_12m",
-                   "major_points_12m", "major_titles_24m", "top32_share_5y", "oom_best_3y", "oom_momentum"]
+# The candidates the live model may choose from. Rebuilt on 1 Dec 2026 from the Order of Merit up: in a forward
+# selection on the walk-forward test (majors, 2023-07 to 2026-11, confirmed in both halves) only these added a clear
+# gain; the earlier inputs oom_momentum and form_major_l3 (L3 is covered by the form at this event) no longer did.
+# All of them stay fresh with majors-only data (results and 3-dart averages from Wikipedia, the Order of Merit).
+LIVE_CANDIDATES = ["oom_rank", "avg_major", "major_runs_12m", "event_form"]
 # The predictor in 3-dart-average points that anchors the Effective Average (first one present wins).
 # Inputs a person approved after the key test although the automatic rules dropped them; kept in every refit and
-# logged as such (pipeline.fit). Each entry says why.
-APPROVED_PREDICTORS = {
-    "form_major_l3": "approved 22 Nov 2026: tied on the 2025 validation period (rule 1b), but in the walk-forward "
-                     "test it improves predictions on majors (+0.0019 log loss, p = 0.022) and on all matches "
-                     "(+0.0016, p < 0.001); uncorrelated with the other inputs (|r| <= 0.06)",
+# logged as such (pipeline.fit). Each entry says why. (form_major_l3, approved 22 Nov 2026, left the model on
+# 1 Dec 2026: the form at this event replaces it.)
+APPROVED_PREDICTORS: dict[str, str] = {
+    "major_runs_12m": "approved 1 Dec 2026: significant (p < 0.001) but stable in 79.6 % of the resamples, just under "
+                      "the 80 % rule; it acts on majors only, about 15 % of the training matches. In the walk-forward "
+                      "test on majors it adds +0.0045 log loss over the model without it (p < 0.001), in both halves "
+                      "(2023-07 to 2025-06 and 2025-07 to 2026-11), and it puts the model ahead of the Order of Merit "
+                      "on the 2026 majors again",
 }
 AVERAGE_PREDICTORS = ["avg_major", "avg_l30"]
 # Pair-specific predictors: they describe a match-up, not a player, so they never enter a player's PI; they
 # adjust the probability of that particular match (see analytics.model.PAIR_ONLY).
 PAIR_ONLY = {"h2h"}
+# Event-specific predictors: a player at one tournament, not the player in general (the form at this event). They
+# adjust the chances at that event (tournament simulation, match predictions) but are not part of the PI.
+EVENT_ONLY = {"event_form"}
+NOT_IN_PI = PAIR_ONLY | EVENT_ONLY
+EVENT_FORM_SHRINK = 2.0   # the form at this event counts n / (n + 2) after n matches at the event
 
 LONG_WINDOW, SHORT_WINDOW = 30, 10
 MIN_LONG, MIN_SHORT = 10, 5
@@ -317,6 +329,9 @@ def point_in_time_features(player_matches: pd.DataFrame, elo_history: pd.DataFra
     out["major_qf_12m"] = _window_total(out, runs, "qf", 365)
     out["major_points_12m"] = _window_total(out, runs, "points", 365)
     out["major_titles_24m"] = _window_total(out, runs, "title", 2 * 365)
+    out["major_runs_12m"] = out["major_points_12m"]   # the same measure under its published name (acts on majors only)
+    out = out.merge(_event_form(pm, out), on=["match_key", "player_key"], how="left")
+    out["event_form"] = out["event_form"].fillna(0.0)
     if major_elo_history is not None and len(major_elo_history):
         h = major_elo_history.assign(major_n=1).sort_values(["match_date", "match_key"])
         h["major_n"] = h.groupby("player_key").cumcount() + 1
@@ -327,6 +342,28 @@ def point_in_time_features(player_matches: pd.DataFrame, elo_history: pd.DataFra
         out["major_elo"] = np.nan
         out["major_experience"] = np.nan
     return out
+
+
+def _event_form(pm: pd.DataFrame, feats: pd.DataFrame) -> pd.DataFrame:
+    """Form at this event: the 3-dart average in the player's earlier matches of the same event (event_key) minus
+    the usual level (avg_major as of the match, else avg_l30), shrunk by n / (n + EVENT_FORM_SHRINK). 0 in a
+    player's first match of an event and for rows without an event. pm sorted per player by date and round."""
+    cols = ["match_key", "player_key", "event_form"]
+    if "event_key" not in pm.columns:
+        return pd.DataFrame(columns=cols)
+    level = feats.set_index(["match_key", "player_key"])
+    level = level["avg_major"].combine_first(level["avg_l30"])
+    level = level.reindex(pd.MultiIndex.from_frame(pm[["match_key", "player_key"]])).to_numpy()
+    has = pm["darts"].notna()
+    pts = pm["points"].astype(float).where(has, 0.0).fillna(0.0)
+    drt = pm["darts"].astype(float).where(has, 0.0).fillna(0.0)
+    grp = [pm["player_key"], pm["event_key"]]
+    prev_p = pts.groupby(grp).cumsum() - pts
+    prev_d = drt.groupby(grp).cumsum() - drt
+    prev_n = has.astype(float).groupby(grp).cumsum() - has.astype(float)
+    form = (3 * prev_p / prev_d.replace(0, np.nan) - level) * prev_n / (prev_n + EVENT_FORM_SHRINK)
+    form = form.where(prev_n > 0, 0.0).where(pm["event_key"].notna(), 0.0)
+    return pd.DataFrame({"match_key": pm["match_key"], "player_key": pm["player_key"], "event_form": form.fillna(0.0)})
 
 
 def elo_module_initial() -> float:

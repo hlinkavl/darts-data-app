@@ -126,3 +126,23 @@ def test_time_in_top32_is_a_share_of_the_months_with_history():
     assert np.isclose(q["oom_best_3y"], -np.log(10))
     mid = features._ranking_quality(pd.DataFrame({"match_date": [pd.Timestamp("2025-07-15")], "player_key": [1]}), rankings)
     assert np.isclose(mid["oom_momentum"].iloc[0], -np.log(40) + np.log(10))  # #10 a year ago, #40 now
+
+
+def test_form_at_this_event_uses_only_the_earlier_matches_of_the_event():
+    from analytics import features
+    pm = pd.DataFrame({"match_key": [1, 2, 3, 4], "player_key": [7, 7, 7, 7], "event_key": [100, 100, 100, 200],
+                       "points": [300.0, 330.0, 270.0, 300.0], "darts": [9.0, 9.0, 9.0, 9.0]})
+    feats = pd.DataFrame({"match_key": [1, 2, 3, 4], "player_key": [7] * 4, "avg_major": [95.0] * 4, "avg_l30": [np.nan] * 4})
+    form = features._event_form(pm, feats).set_index("match_key")["event_form"]
+    assert form[1] == 0 and form[4] == 0                       # first match of an event
+    assert abs(form[2] - (100 - 95) * 1 / 3) < 1e-9            # 1 earlier match: 100 average, shrunk 1 / (1 + 2)
+    assert abs(form[3] - (105 - 95) * 2 / 4) < 1e-9            # 2 earlier matches: 105 average, shrunk 2 / 4
+
+
+def test_form_at_a_running_event_for_the_simulation():
+    from analytics import overview
+    pm = pd.DataFrame({"player_key": [7, 7, 8], "tournament_key": [5, 5, 5], "points": [300.0, 330.0, 270.0],
+                       "darts": [9.0, 9.0, 9.0], "match_date": pd.to_datetime(["2026-12-11", "2026-12-12", "2026-12-12"])})
+    level = pd.DataFrame({"player_key": [7, 8], "avg_major": [95.0, 95.0]})
+    form = overview.event_form_now(pm, level, 5, "2026-12-11")
+    assert abs(form[7] - 10 * 2 / 4) < 1e-9 and abs(form[8] - (-5) * 1 / 3) < 1e-9

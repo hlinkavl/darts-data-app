@@ -15,6 +15,8 @@ BENCH_LABELS = {"walk-forward majors": "Majors, quarter by quarter", "walk-forwa
 CONVERSION = {"avg_major": "1 average point = 1 point", "avg_l30": "1 average point = 1 point",
               "form_major": "1 point of form = {v:.2f} average points", "form": "1 point of form = {v:.2f} average points",
               "form_major_l3": "1 point of recent form = {v:.2f} average points",
+              "major_runs_12m": "1 point = {v:.2f} average points",
+              "event_form": "1 average point above the player's usual level = {v:.2f} average points",
               "elo": "100 Elo = {v:.2f} average points", "major_elo": "100 Elo = {v:.2f} average points",
               "oom_rank": "halving the rank number (#20 → #10) = {v:.2f} average points",
               "oom_momentum": "halving the rank number within a year = {v:.2f} average points"}
@@ -79,36 +81,51 @@ def render() -> None:
     if coef.empty:
         st.warning("No model yet.")
         return
-    # The inputs from the long term to right now; any other input of a future model goes last.
+    # Two parts: the player (the PI, from the long term to right now) and the player at this tournament.
     horizon = {"oom_rank": "Long-term record", "oom_momentum": "Trend over 12 months", "avg_major": "Current level",
-               "form_major_l3": "Form right now"}
+               "major_runs_12m": "Results on the big stage", "form_major_l3": "Form right now"}
     order = {p: i for i, p in enumerate(horizon)}
-    inputs = []
-    for r in sorted(coef.itertuples(), key=lambda r: order.get(r.predictor, len(order))):
+
+    def line(r) -> str:
         factor = r.avg_points_per_unit * (100 if r.predictor in ("elo", "major_elo")
                                           else 0.693 if r.predictor in ("oom_rank", "oom_momentum") else 1)
         what = f"{horizon[r.predictor]}: " if r.predictor in horizon else ""
-        inputs.append(f"- {what}**{ui.predictor_name(r.predictor)}**, {r.weight_pct:.0f} % "
-                      f"<span style='color:{ui.TEXT_2}'>({CONVERSION.get(r.predictor, '{v:.2f}').format(v=factor)})</span>")
+        return (f"- {what}**{ui.predictor_name(r.predictor)}**, {r.weight_pct:.0f} % "
+                f"<span style='color:{ui.TEXT_2}'>({CONVERSION.get(r.predictor, '{v:.2f}').format(v=factor)})</span>")
+    player = [line(r) for r in sorted(coef.itertuples(), key=lambda r: order.get(r.predictor, len(order)))
+              if r.predictor != "event_form"]
+    event = coef[coef["predictor"] == "event_form"]
     text, chart = st.columns([3, 2], gap="large")
     text.markdown(
-        "The **Performance Index (PI)** rates every top player from 0 to 10: ten times the chance to beat an average "
-        "top-32 player in a typical match (first to 6 legs). 5 is an average top-32 player, 7 wins 70 % against one. "
-        f"It combines {len(inputs)} inputs, from the long term to right now:\n\n" + "\n".join(inputs) + "\n\n"
+        "The model has **two parts**: how strong a player is, and how the player is doing **at this tournament**.\n\n"
+        "**1. The player: the Performance Index (PI).** Every top player gets a number from 0 to 10: ten times the "
+        "chance to beat an average top-32 player in a typical match on a major (first to 6 legs). 5 is an average "
+        f"top-32 player, 7 wins 70 % against one. It combines {len(player)} inputs:\n\n" + "\n".join(player) + "\n\n"
+        + ("Major Run Points: how far the player got at the majors of the last 12 months (quarter-final 1, "
+           "semi-final 2, final 3, title 4). They count only in matches on a major.\n\n"
+           if "major_runs_12m" in set(coef["predictor"]) else "")
+        + (f"**2. The player at this tournament: Form at This Event**, {event['weight_pct'].iloc[0]:.0f} % "
+           f"<span style='color:{ui.TEXT_2}'>({CONVERSION['event_form'].format(v=event['avg_points_per_unit'].iloc[0])})"
+           "</span>. Once a tournament is running, the model compares a player's average in its matches so far with "
+           "the usual level. A player in great shape gets better chances in the next rounds, one below par worse. It "
+           "only moves the chances at that tournament, not the PI.\n\n" if len(event) else "")
+        + "**How the model was built (1 Dec 2026):** it starts from the official Order of Merit and adds an input only "
+        "if it clearly improves the predictions on majors in a test where every match is predicted from earlier "
+        "matches only. Inputs that added nothing were left out: the Order of Merit momentum, the recent form over 3 "
+        "matches (the form at this event covers it), prize money, checkout percentages and others.\n\n"
         "**The weights** (how much each input matters) are learned from **all matches** between the top 150 players "
-        "since 2021, about 16,000 at every PDC event. **A player's numbers** come from **major matches** plus the "
-        "official ranking, which counts prize money from all events. New results now come only from the majors, so "
-        "these inputs always stay up to date.\n\n"
-        "From the PI the app computes:\n\n"
-        "- **Head to head:** the chance of any match from the two players' PIs, adjusted to its length: longer "
-        "matches favour the stronger player.\n"
+        "since 2021, about 16,000. **A player's numbers** come from **major matches** and the official ranking, so "
+        "they stay up to date now that new results come only from the majors.\n\n"
+        "From the model the app computes:\n\n"
+        "- **Head to head:** the chance of any match from the two players' PIs (and their form at a running event), "
+        "adjusted to its length: longer matches favour the stronger player.\n"
         "- **Tournament chances:** each player's chance to reach every round and win the title, from 10,000 "
         "simulations of the draw; during an event the played matches are fixed.\n"
         "- **Effective Average:** the whole strength as one 3-dart average, shown in each player's PI breakdown.",
         unsafe_allow_html=True)
     with chart:
         st.plotly_chart(_weights_chart(coef), width="stretch", config={"displayModeBar": False})
-        st.caption(f"Share of the index. Model {data.active_version()}, chosen from 12 tested inputs.")
+        st.caption(f"Share of the model. Model {data.active_version()}.")
     with st.expander("Why is the average top-32 Order of Merit rank #13, not #16?"):
         st.markdown("The model reads the rank on a log scale: #1 → #2 counts as much as #10 → #20, because at the top "
                     "one place means a lot. On that scale ranks 1 to 32 average to about #13 (their geometric mean).")

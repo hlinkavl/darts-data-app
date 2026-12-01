@@ -99,7 +99,10 @@ Catalog `workspace`, three schemas:
   data is one-time history; blocks are never worked around. Since then only majors' knockout matches are added.
 - **Model (14 Nov 2026):** only inputs that stay fresh with majors-only data: average on majors, Order of Merit rank
   and its momentum. **22 Nov 2026:** recent form (last 3 major matches vs the last 20) added by an approved
-  exception: tied on the validation rule, significant in the walk-forward test. Details: [Methodology](METHODOLOGY.md).
+  exception: tied on the validation rule, significant in the walk-forward test. **1 Dec 2026:** model rebuilt from
+  the Order of Merit up, keeping only inputs that clearly help on majors: Order of Merit rank, average on majors,
+  Major Run Points (approved exception: stable in 79.6 % instead of 80 %) and, during a tournament, the form at that
+  event. Momentum and recent form left the model. Details: [Methodology](METHODOLOGY.md).
 - **Public app (20 Nov 2026):** Databricks apps always need a sign-in, so the public app runs on Streamlit Community
   Cloud from a daily snapshot. "Ask the data" stays in the private app only.
 - **Not covered:** group stages (Grand Slam: predictions start from the last 16), the Premier League (a league), the

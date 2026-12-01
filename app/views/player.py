@@ -32,6 +32,9 @@ INPUTS = {
              "Average of the last 10 matches minus the last 30; below zero = currently under the usual level"),
     "elo": ("Opponent-Weighted Elo", lambda v: f"{v:.0f}", "Rating from results: wins over strong players count more"),
     "oom_rank": ("PDC Order of Merit", lambda v: ui.oom_rank(v), "Official ranking (2-year prize money)"),
+    "major_runs_12m": ("Major Run Points (12 months)", lambda v: f"{v:.0f}",
+                       "How far the player got at the majors of the last 12 months: quarter-final 1, semi-final 2, "
+                       "final 3, title 4"),
     "oom_momentum": ("Order of Merit momentum (12 months)", lambda v: f"{v:+.2f}",
                      "ln(rank a year ago) − ln(rank now): +0.69 = the rank number halved in a year, 0 = no change"),
 }
@@ -171,7 +174,10 @@ def _breakdown(row: pd.Series) -> None:
             st.markdown(f"<div style='color:{ui.TEXT_2};font-size:0.88em;line-height:1.55'>"
                         + "".join(f"<div style='margin-bottom:4px'>{t}</div>" for t in steps)
                         + f"<div style='margin-top:10px'>The inputs of the PI:</div><ul style='margin:0 0 6px'>{inputs}</ul>"
-                        f"{right}"
+                        + ("<div>At a running tournament the model also uses the <b>form at this event</b> (the "
+                           "average in its matches so far against the usual level) for the chances of the next "
+                           "matches; it is not part of the PI.</div>" if "event_form" in coef.index else "")
+                        + f"{right}"
                         f"<div style='margin-top:8px'><b>Performance Index</b>: {escape(ui.PI_HELP.split(': ', 1)[1])}</div>"
                         "</div>", unsafe_allow_html=True)
 

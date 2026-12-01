@@ -150,7 +150,7 @@ class StrengthHistory:
         per_unit = model.fit_logit(train, self.predictors, scale).params[self.predictors] / scale[self.predictors]
         snap = features.features_as_of(self.player_matches, self.history, as_of, self.tracked, self.rankings,
                                        self.major_history).dropna(subset=self.predictors)
-        player_preds = [c for c in self.predictors if c not in features.PAIR_ONLY]
+        player_preds = [c for c in self.predictors if c not in features.NOT_IN_PI]
         strengths = pd.DataFrame({"player_key": snap["player_key"],
                                   "strength": (snap[player_preds] * per_unit[player_preds]).sum(axis=1)})
         before = self.history[pd.to_datetime(self.history["match_date"]) < as_of].sort_values(["match_date", "match_key"])

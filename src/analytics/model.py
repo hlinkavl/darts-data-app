@@ -23,7 +23,7 @@ ELO_BURN_IN = 30
 REFERENCE_TOP_N = 32
 SEED = 42
 # Predictors that only apply to matches on a major (tested as interaction with is_major).
-MAJOR_ONLY = {"big_stage_delta", "major_results_oe", "stage_delta", "long_format_delta"}
+MAJOR_ONLY = {"big_stage_delta", "major_results_oe", "stage_delta", "long_format_delta", "major_runs_12m"}
 
 
 # ---------------------------------------------------------------------------------------------- data
@@ -262,11 +262,14 @@ def score_players(snapshot: pd.DataFrame, coefficients: pd.DataFrame, top_n: int
     Reference player = the average profile of the top_n strongest players in the snapshot. Because the model
     is linear, S_ref is the mean strength of those players and S - S_ref splits exactly into one
     contribution per predictor: beta_i * (x_i - mean_ref_i) / sd_i (in log-odds).
-    Two versions: general (typical match, MAJOR_ONLY terms left out) and major (all terms).
+    Two versions (general and _major), the same since Dec 2026: see below.
     """
-    from .features import AVERAGE_PREDICTORS, PAIR_ONLY
-    preds = [c for c in coefficients["predictor"].tolist() if c not in PAIR_ONLY]   # pair terms are not a player's PI
-    general = [c for c in preds if c not in MAJOR_ONLY]
+    from .features import AVERAGE_PREDICTORS, NOT_IN_PI
+    # Pair and event terms are not a player's PI.
+    preds = [c for c in coefficients["predictor"].tolist() if c not in NOT_IN_PI]
+    # Since Dec 2026 every input and every prediction is about majors, so the published PI is the strength on a major:
+    # MAJOR_ONLY terms (Major Run Points) count in both versions, which are then the same.
+    general = preds
     per_unit = coefficients.set_index("predictor")["beta_per_unit"]
     s = snapshot.dropna(subset=preds).copy()
     s["strength"] = (s[general] * per_unit[general]).sum(axis=1)

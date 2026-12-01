@@ -103,6 +103,7 @@ DISPLAY_NAMES = {
     "oom_momentum": "Order of Merit Momentum", "major_qf_12m": "Major Quarter-finals (12 months)",
     "major_points_12m": "Major Results Points", "major_titles_24m": "Major Titles (24 months)",
     "top32_share_5y": "Time in the Top 32", "oom_best_3y": "Best Order of Merit Rank (3 years)",
+    "major_runs_12m": "Major Run Points (12 months)", "event_form": "Form at This Event",
 }
 
 

@@ -16,6 +16,8 @@ RISING_MONTHS = 3  # players to watch: PI change over this window
 DATE_COLOR = "#8cb8ee"  # soft blue, as the Effective Average in the player profile
 NO_DRAW = "no draw"  # a major in the calendar whose draw is not published yet
 UNRANKED = 500  # a player outside the Order of Merit, as in the benchmark (analytics/benchmark.py)
+BETTER = "#199e70"   # the better pick in the model card: the palette's aqua, softer than the status green
+WORSE = "#5f5e5a"
 
 
 def _photos() -> dict[str, str]:
@@ -156,13 +158,13 @@ OOM_PICK_HELP = ("Model: the higher pre-match chance. Order of Merit: the higher
 
 
 def _bar_rows(rows: list[tuple[str, float, int]]) -> str:
-    """The model and the Order of Merit as two bars: the better one green with its number in bold, the other grey."""
+    """The model and the Order of Merit as two bars: the better one in aqua with its number in bold, the other grey."""
     best = max(h / n for _, h, n in rows)
     grid = "display:grid;grid-template-columns:auto minmax(50px,1fr) auto auto;gap:6px 10px;align-items:center"
     cells = ""
     for label, hits, n in rows:
         share, top = hits / n, len(rows) > 1 and abs(hits / n - best) < 1e-9
-        color = ui.WIN if top else "#6f6e69"
+        color = BETTER if top else WORSE
         cells += (f"<div style='color:{ui.TEXT if top else ui.TEXT_2};font-size:0.85em;white-space:nowrap'>{label}</div>"
                   f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
                   f"<div style='width:{100 * share:.1f}%;height:100%;background:{color};border-radius:4px'></div></div>"
@@ -184,13 +186,22 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
         n, model, oom = picks
         body = _bar_rows([("Model (PI)", model, n)] + ([("Order of Merit", oom, n)] if oom is not None else []))
     if all_picks and all_picks[2] is not None:
+        # The long run, set apart: over all backtested majors, and by how much the better pick wins more often.
         an, am, ao = all_picks
+        lead = 100 * (am - ao) / an
+        who = "model" if lead >= 0 else "Order of Merit"
 
         def val(v, best):
-            return (f"<b style='color:{ui.WIN}'>{100 * v / an:.1f}&nbsp;%</b>" if best
-                    else f"{100 * v / an:.1f}&nbsp;%")
-        body += (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-top:8px'>All {events} majors: "
-                 f"model {val(am, am >= ao)} · Order of Merit {val(ao, ao > am)}</div>")
+            return (f"<b style='color:{ui.TEXT}'>{100 * v / an:.1f}&nbsp;%</b>" if best
+                    else f"<span style='color:{ui.TEXT_2}'>{100 * v / an:.1f}&nbsp;%</span>")
+        body += (f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;"
+                 f"background:rgba(25,158,112,0.12);border-radius:8px;padding:8px 10px;margin-top:10px'>"
+                 f"<div style='min-width:0;font-size:0.85em'><div style='color:{ui.TEXT_2};font-size:0.9em'>"
+                 f"All {events} backtested majors</div><div>Model {val(am, am >= ao)} "
+                 f"<span style='color:{ui.TEXT_2}'>vs</span> {val(ao, ao > am)} Order of Merit</div></div>"
+                 f"<div style='text-align:center;flex:none'><div style='background:{BETTER};color:#fff;border-radius:999px;"
+                 f"padding:2px 10px;font-weight:700;font-size:0.8em;white-space:nowrap'>+{abs(lead):.1f} pts</div>"
+                 f"<div style='color:{ui.TEXT_2};font-size:0.7em;margin-top:2px'>for the {who}</div></div></div>")
     # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
     body += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>{OOM_PICK_HELP}</div>"
     return label + body

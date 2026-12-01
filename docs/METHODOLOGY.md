@@ -3,11 +3,12 @@
 One model gives three answers:
 
 1. **How strong is a player?** The Performance Index (PI), 0–10.
-2. **Who wins a match?** The head-to-head chance from two PIs, adjusted to the match length.
+2. **Who wins a match?** The head-to-head chance from two PIs (during a tournament also the form at that event),
+   adjusted to the match length.
 3. **Who wins a tournament?** 10,000 simulations of the draw.
 
 All numbers are recomputed on every refit and stored in Databricks; the app's Methodology page shows them live.
-This page describes model `v2026-11-22`.
+This page describes model `v2026-12-01`.
 
 **Contents:** [1. Performance Index](#1-performance-index) · [2. Head to head](#2-head-to-head) ·
 [3. Tournaments](#3-tournament-predictions) · [Limitations](#limitations)
@@ -16,83 +17,94 @@ This page describes model `v2026-11-22`.
 
 ## 1. Performance Index
 
-> **PI = 10 × the chance to beat an average top-32 player in a typical match** (first to 6 legs).
+> **PI = 10 × the chance to beat an average top-32 player in a typical match on a major** (first to 6 legs).
 
 5.0 is an average top-32 player, 7.0 wins 70 % of matches against one, 3.0 wins 30 %. The "average top-32 player" is
 the average profile of the 32 strongest players on that day.
 
-### What the model learns from
+### Two parts: the player, and the player at this tournament
 
-Two different things, from two different sets of data:
-
-| | What it is | Data |
-|---|---|---|
-| **The weights** | How much each input matters (the model's coefficients) | **All matches** between two tracked players since March 2021, at any PDC event: **15,930 matches**, of which 2,371 (15 %) on majors, about 55 % Players Championships, the rest European Tour, qualifiers and other events |
-| **A player's numbers** | The inputs the weights are applied to: today for the current PI, and before every historical match for training | **3-dart average from the last 20 major matches**, plus the official **Order of Merit rank** and its change over 12 months |
-
-So the weights are learned from all of history, while a player's current strength comes from major matches and
-the ranking. The ranking itself is two years of prize money from all PDC events, so floor results still count
-through it.
-
-Why it is built this way: since November 2026 new results come only from the majors. Inputs computed from majors
-stay up to date with every new result; inputs from all events would slowly go stale. The outcome of any match still
-says something about the two players, so the weights keep using every match.
-
-Sources: Darts Orakel (all matches, 2021 – 28 Oct 2026), Mastercaller (until 9 Nov 2026), then Wikipedia (majors).
-"Tracked" means the 150 best players in the Order of Merit.
-
-### What the PI is made of
-
-Four inputs, from the long term to right now:
-
-| | Input | Share of the index | In 3-dart-average points |
+| Part | Input | Share of the model | In 3-dart-average points |
 |---|---|---|---|
-| Long-term record | **PDC Order of Merit rank** (two years of prize money) | 30 % | halving the rank number (#20 → #10) = 1.3 points |
-| Trend | **Order of Merit momentum**, rank change over 12 months | 8 % | halving the rank number within a year = 0.5 points |
-| Current level | **3-dart average on majors**, last 20 major matches | 48 % | 1 point = 1 point |
-| Form right now | **Recent form on majors**: average of the last 3 major matches minus the last 20 | 14 % | 1 point = 0.3 points |
+| **The player (the PI)** | **PDC Order of Merit rank**: two years of prize money, the long-term record | 20 % | halving the rank number (#20 → #10) = 0.9 points |
+| | **3-dart average on majors**: the last 20 major matches, the current level | 46 % | 1 point = 1 point |
+| | **Major Run Points**: how far the player got at the majors of the last 12 months (quarter-final 1, semi-final 2, final 3, title 4) | 10 % | 1 point = 0.27 points |
+| **The player at this tournament** | **Form at this event**: the average in this tournament's matches so far against the player's usual level | 23 % | 1 point above the usual level = 0.86 points |
 
-The four barely overlap (correlations of 0.25 or less, except rank and average at 0.77), so each adds its own
-information: momentum is the trend of the ranking over a year, recent form how the player throws this week.
+The PI is the first part. Major Run Points count only in matches on a major (that is where they predict); since all
+the app's predictions are about majors, the PI is the strength on a major.
 
-The World Grand Prix is left out of the average (it is double-in, which lowers everyone's average). A player needs
+The second part exists only while a tournament is running. A player who has thrown 3 points above their usual
+level in the first rounds gets better chances in the next ones; one below par gets worse ones. It never changes the
+PI. In a player's first match of a tournament it is 0, and it counts more with every match played
+(1 match: a third, 2 matches: half, 4 matches: two thirds).
+
+The World Grand Prix is left out of the averages (it is double-in, which lowers everyone's average). A player needs
 5 major matches to get a PI, so about 110 of the 150 tracked players have one.
 
 **Effective Average** puts the whole strength into one familiar number: the average top-32 player's 3-dart average
 plus each input's advantage converted into average points. The PI breakdown in a player's profile shows these rows.
 
-### How the inputs were chosen
+### What the model learns from
 
-Twelve candidates were defined before testing. A candidate stays only if it passes three filters:
+| | What it is | Data |
+|---|---|---|
+| **The weights** | How much each input matters | **All matches** between two tracked players since March 2021, at any PDC event: about **16,000 matches**, 15 % of them on majors |
+| **A player's numbers** | The inputs the weights are applied to | **Major matches** (3-dart averages, results) and the official **Order of Merit** |
 
-1. **Not a duplicate:** of two inputs measuring almost the same thing (correlation above 0.8), the better one stays.
-2. **Significant and useful:** a positive effect (p < 0.05) that also improves predictions on unseen matches.
-3. **Stable:** significant in at least 80 % of 500 resampled datasets.
+Since November 2026 new results come only from the majors, so every input is computed from data that keeps coming:
+results and 3-dart averages of major matches (Wikipedia) and the Order of Merit. The ranking itself counts prize
+money from all PDC events, so floor results still count through it.
 
-| Candidate | Result |
+Sources: Darts Orakel (all matches, 2021 – 28 Oct 2026), Mastercaller (until 9 Nov 2026), then Wikipedia (majors).
+"Tracked" means the 150 best players in the Order of Merit.
+
+### How the model was built (1 December 2026)
+
+The model was rebuilt from the bottom up: start with the official ranking and add an input only if it clearly
+improves the predictions on majors. "Clearly" means in the walk-forward test (every match predicted by a model fitted
+on earlier matches only, refitted every quarter since July 2023, 1,729 major matches), and in both halves of it
+(July 2023 – June 2025 and July 2025 – November 2026).
+
+| Step | Input added | Log loss on majors (lower is better) |
+|---|---|---|
+| 0 | Order of Merit rank only | 0.652 |
+| 1 | + 3-dart average on majors | 0.641 |
+| 2 | + form at this event | 0.637 |
+| 3 | + Major Run Points | 0.633 |
+
+Tested and left out, because they added nothing on top of these (or only in one half of the test):
+
+| Candidate | Why it is out |
 |---|---|
-| 3-dart average on majors, Order of Merit rank, Order of Merit momentum | **kept** |
-| Recent form on majors (last 3 vs last 20) | **kept by a person's decision**, see below |
-| Big-stage Elo, big-stage experience, major results points, best rank in 3 years | duplicates of a kept input |
-| Form on majors (last 6 vs last 20), major quarter-finals | not significant |
-| Major titles, time in the top 32 | negative effect next to the rank: the ranking lags, and momentum covers that |
+| Order of Merit momentum (rank change in 12 months), recent form (last 3 major matches) | in the previous model; no gain next to the form at this event |
+| Prize money (log), or prize money instead of the rank | the same information as the rank (correlation 0.85) |
+| 3-dart average weighted by time (half-life 6 or 12 months) | the same as the last 20 matches (correlation 0.95) |
+| Average at the same major in earlier years | promising, but not yet clear on majors; worth a second look with more data |
+| Titles at the same major | too few in the data since 2021 |
+| Elo on majors only | measures almost the same as Major Run Points, a little weaker |
+| Prize-money momentum | helped only in the first half of the test |
+| Checkout % (long-term, on majors, at this event) | no clear gain; Wikipedia does not publish it, so it could not stay up to date |
 
-**Recent form, an approved exception (22 Nov 2026).** The last 3 major matches against the last 20 is a real
-effect (p < 0.000001 over all matches; 5 points above the usual level lift a 50 % chance to 53 %) and is stable in
-98 % of resampled datasets. It missed filter 2 only by a tie: on the 2025 validation period the model predicted
-exactly as well with it as without it. The stronger quarterly walk-forward test (2023–2026) shows a small but
-significant gain on majors (+0.0019 in log loss, p = 0.02) and on all matches (+0.0016, p < 0.001), so it was added
-by a documented decision rather than by the rules. It replaces the 6-match form, which it beats. A variant that counts only the last 60 days (older form set to 0) was weaker (+0.0014 on majors, 75 % stable): on average even an older recent form still tells something.
+Every input still passes the three automatic rules of the method (no duplicate above correlation 0.8; significant,
+positive and better on the 2025 validation period; significant in at least 80 % of 500 resampled datasets), with one
+documented exception:
+
+**Major Run Points, an approved exception (1 Dec 2026).** Significant (p < 0.001) but stable in 79.6 % of the
+resampled datasets, just under 80 %. They act only in major matches, about 15 % of the training data, which makes
+them harder to confirm there. On the majors themselves the walk-forward test is clear: +0.0045 in log loss over the
+model without them (p < 0.001), in both halves, and they put the model ahead of the Order of Merit on the 2026
+majors again. They were added by a documented decision.
 
 <details>
-<summary>The earlier model (31 Oct 2026, inputs from every event)</summary>
+<summary>Earlier models</summary>
 
-Before majors became the only new data, 19 inputs computed from all events were tested. Kept: 3-dart average over
-the last 30 matches, Elo, form and the Order of Merit rank. Left out: first-9 average, checkout %, 180s, win rate,
-experience, consistency, activity, head-to-head record and four "big-stage" measures. The strongest big-stage
-measure, the average on stage minus floor events, missed the stability rule narrowly (79 % instead of 80 %). That
-model beat the Order of Merit by more (+0.024 in log loss on majors), but its inputs would go stale without
-results from every event.
+**22 Nov – 1 Dec 2026:** Order of Merit rank (30 %), its momentum (8 %), the 3-dart average on majors (48 %) and the
+recent form over the last 3 major matches (14 %, an approved exception). In the 2026 majors it was only level with
+the Order of Merit, which started this rebuild.
+
+**Until 14 Nov 2026:** 19 inputs computed from all events were tested; kept were the 3-dart average over the last 30
+matches, Elo, form and the Order of Merit rank. Its inputs would have gone stale once only major results came in.
 </details>
 
 ### Does it work?
@@ -102,9 +114,9 @@ quarter since July 2023 on earlier matches only and predict the next quarter.
 
 | Test | Matches | PI | Order of Merit | Result |
 |---|---|---|---|---|
-| **Majors** | 1,665 | log loss 0.637 | 0.651 | **PI significantly better** (p < 0.001) |
-| All matches | 12,797 | 0.657 | 0.668 | PI significantly better (p < 0.001) |
-| 2026 majors only | 411 | 0.627 | 0.632 | same direction, too few matches to be sure |
+| **Majors** | 1,729 | log loss 0.632 | 0.652 | **PI significantly better** (p < 0.001) |
+| All matches | 12,861 | 0.653 | 0.668 | PI significantly better (p < 0.001) |
+| 2026 majors only (weights from before 2026) | 475 | 0.629 | 0.637 | same direction, too few matches to be sure |
 
 Log loss: lower is better. The probabilities are also honest: on 2026 matches never used for fitting, matches
 predicted at 60 % are won about 60 % of the time, and so on.
@@ -120,7 +132,8 @@ not jump because of noise.
 ## 2. Head to head
 
 Each PI is a strength, s = ln(PI / (10 − PI)), and the chance that A beats B in a typical match is
-1 / (1 + e^−(s_A − s_B)). Two players with the same PI have 50 %.
+1 / (1 + e^−(s_A − s_B)). Two players with the same PI have 50 %. During a tournament each strength also gets the
+player's form at that event (weight × points above or below the usual level).
 
 Longer matches favour the stronger player, because luck evens out. The app converts the chance through the chance
 to win a single leg. A player with PI 7.0 against one with 5.0:
@@ -138,7 +151,8 @@ players from their PI, others estimated from their Elo, and players without any 
 
 **The simulation** plays the whole draw 10,000 times with each match's chance in its round's format. How often a
 player reaches each round gives the chances shown in the app. During an event, played matches are fixed and only
-the rest is simulated again.
+the rest is simulated again, with every player's form at this event added to their strength. A played match keeps the
+chance it had before it was played.
 
 **Covered:** knockout draws (World Championship from 2026, World Matchplay, World Grand Prix, European
 Championship, World Series Finals, Grand Slam knockout stage, Players Championship Finals). **Not covered:** group
@@ -147,28 +161,30 @@ stages, the Premier League (a league), the UK Open draw and the 96-player World 
 ### Backtests
 
 Every finished major is predicted again as if before its first dart: strengths and weights from earlier matches
-only. Eleven majors of 2025–2026, 451 matches:
+only. Thirteen majors of 2025–2026, 529 matches:
 
-- the pre-match favourite won **70.1 %** of matches;
-- adjusting to each round's format makes the chances more accurate (log loss 0.595 → 0.584);
-- the title favourite won **6 of the 11** events.
+- the pre-match favourite won **69.8 %** of matches; the higher-ranked player in the Order of Merit won 66.7 %;
+- adjusting to each round's format makes the chances more accurate (log loss 0.603 → 0.599);
+- the title favourite won **6 of the 13** events.
 
 <details>
 <summary>Every event</summary>
 
 | Event | Matches | Favourite won | Champion | Champion's chance before the event (rank) |
 |---|---|---|---|---|
-| World Championship 2026 | 126 | 75 % | Luke Littler | 48.6 % (1) |
-| European Championship 2026 | 31 | 61 % | Ross Smith | 3.6 % (9) |
-| World Grand Prix 2026 | 31 | 74 % | Luke Humphries | 15.7 % (2) |
-| World Series Finals 2026 | 31 | 74 % | Ross Smith | 1.9 % (11) |
-| World Matchplay 2026 | 30 | 73 % | Luke Littler | 27.5 % (1) |
-| Players Championship Finals 2025 | 63 | 70 % | Luke Littler | 23.8 % (1) |
-| Grand Slam 2025 (knockout stage) | 15 | 73 % | Luke Littler | 35.8 % (1) |
-| European Championship 2025 | 31 | 58 % | Gian van Veen | 3.4 % (9) |
-| World Series Finals 2025 | 31 | 65 % | Michael van Gerwen | 2.7 % (10) |
-| World Grand Prix 2025 | 31 | 65 % | Luke Littler | 29.2 % (1) |
-| World Matchplay 2025 | 31 | 71 % | Luke Littler | 29.8 % (1) |
+| Players Championship Finals 2026 | 63 | 59 % | Martin Schindler | 0.9 % (19) |
+| Grand Slam 2026 (knockout stage) | 15 | 67 % | Gerwyn Price | 10.3 % (3) |
+| European Championship 2026 | 31 | 58 % | Ross Smith | 2.2 % (7) |
+| World Series Finals 2026 | 31 | 74 % | Ross Smith | 0.7 % (13) |
+| World Grand Prix 2026 | 31 | 77 % | Luke Humphries | 14.7 % (2) |
+| World Matchplay 2026 | 30 | 83 % | Luke Littler | 53.2 % (1) |
+| World Championship 2026 | 126 | 75 % | Luke Littler | 67.4 % (1) |
+| Players Championship Finals 2025 | 63 | 70 % | Luke Littler | 39.6 % (1) |
+| Grand Slam 2025 (knockout stage) | 15 | 73 % | Luke Littler | 53.6 % (1) |
+| European Championship 2025 | 31 | 61 % | Gian van Veen | 3.0 % (7) |
+| World Series Finals 2025 | 31 | 71 % | Michael van Gerwen | 2.1 % (10) |
+| World Grand Prix 2025 | 31 | 68 % | Luke Littler | 41.0 % (1) |
+| World Matchplay 2025 | 31 | 68 % | Luke Littler | 35.0 % (1) |
 </details>
 
 ---
@@ -177,8 +193,10 @@ only. Eleven majors of 2025–2026, 451 matches:
 
 - **Majors-only inputs** react to form only on the big stage; a player's floor results count only through the
   Order of Merit.
+- **The backtests below use the strengths before the first match** for every round; they do not include the form
+  at the event, which the live predictions add after each round. They slightly understate the live model.
 - **Long formats:** treating legs as independent slightly overrates heavy favourites over many legs, because players
   have good and bad days.
-- **Eleven backtested events** are too few to judge title chances; every finished major adds one.
+- **Thirteen backtested events** are too few to judge title chances; every finished major adds one.
 - **Only the top 150** are tracked; other players are rated only from their matches against them.
 - Throwing first and "two clear legs" are ignored.

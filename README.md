@@ -14,8 +14,12 @@ No sign-in needed, works on a phone. Updated every night while a major is being 
 | Who wins this match? | Head-to-head chance from two players' PIs, adjusted to the match length. |
 | Who wins the tournament? | Each player's chance to reach every round, from 10,000 simulations of the draw. |
 
-It works: the PI predicts winners better than the official PDC ranking, and in 11 past majors the model's
-favourite won 70 % of 451 matches.
+The model has two parts. **The player:** the official PDC ranking, the 3-dart average on majors and how far the
+player got at recent majors. **The player at this tournament:** once an event is running, how well each player is
+throwing there compared with their usual level, which moves the chances of the next rounds.
+
+It works: the PI predicts winners better than the official PDC ranking, and in 13 past majors the model's
+favourite won 69.8 % of 529 matches (the higher-ranked player: 66.7 %).
 
 ## How it works
 
