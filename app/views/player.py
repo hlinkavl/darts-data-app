@@ -1,5 +1,5 @@
-"""Player Profile: photo, Order of Merit and PI, the PI breakdown, recent form, PI over time, the last matches,
-profile, titles."""
+"""Player Profile: photo, Order of Merit and PI, the PI breakdown (with how to read it and the recent form), PI
+over time, the last matches, profile, titles."""
 
 import json
 import re
@@ -22,7 +22,7 @@ COUNTRY = {"ENG": "England", "SCO": "Scotland", "WAL": "Wales", "NIR": "Northern
 
 # How each PI input is shown in the breakdown: label, value format, one-line explanation.
 INPUTS = {
-    "avg_major": ("3-Dart Average on majors (L20)", lambda v: f"{v:.2f}", "Points per 3 darts over the last 20 matches on majors"),
+    "avg_major": ("3-Dart Average on majors (L20)", lambda v: f"{v:.2f}", "Points per 3 darts in the last 20 major matches"),
     "form_major": ("Form on majors (L6 vs L20)", lambda v: f"{v:+.2f}",
                    "Average of the last 6 major matches minus the last 20"),
     "form_major_l3": ("Recent form on majors (L3 vs L20)", lambda v: f"{v:+.2f}",
@@ -32,10 +32,9 @@ INPUTS = {
     "form": ("Form (L10 vs L30)", lambda v: f"{v:+.2f}",
              "Average of the last 10 matches minus the last 30; below zero = currently under the usual level"),
     "elo": ("Opponent-Weighted Elo", lambda v: f"{v:.0f}", "Rating from results: wins over strong players count more"),
-    "oom_rank": ("PDC Order of Merit", lambda v: ui.oom_rank(v), "Official ranking (2-year prize money)"),
+    "oom_rank": ("PDC Order of Merit", lambda v: ui.oom_rank(v), "The official ranking: two years of prize money"),
     "major_runs_12m": ("Major Run Points (12 months)", lambda v: f"{v:.0f}",
-                       "How far the player got at the majors of the last 12 months: quarter-final 1, semi-final 2, "
-                       "final 3, title 4"),
+                       "Majors of the last 12 months: quarter-final 1, semi-final 2, final 3, title 4"),
     "oom_momentum": ("Order of Merit momentum (12 months)", lambda v: f"{v:+.2f}",
                      "ln(rank a year ago) − ln(rank now): +0.69 = the rank number halved in a year, 0 = no change"),
 }
@@ -159,8 +158,10 @@ def _breakdown(row: pd.Series) -> None:
                  f"<div style='text-align:right;color:{ui.WIN if pts >= 0 else ui.LOSS};font-weight:700'>{gap}</div></div>")
     st.markdown(f"<div style='max-width:760px;padding-bottom:20px'>{html}</div>", unsafe_allow_html=True)
     if base is not None and pd.notna(base):
-        with st.container(key="howto"), st.expander("How to read the breakdown"):  # as wide as the table (ui.CSS)
-            st.markdown(_how_to_read(row, coef, base), unsafe_allow_html=True)
+        with st.container(key="howto"):  # as wide as the table (ui.CSS)
+            with st.expander("How to read the breakdown", expanded=False):
+                st.markdown(_how_to_read(row, coef, base), unsafe_allow_html=True)
+            _form_expander(row)
 
 
 HOW_CSS = f"""<style>
@@ -186,10 +187,9 @@ HOW_CSS = f"""<style>
 def _how_to_read(row: pd.Series, coef: pd.DataFrame, base: float) -> str:
     """The breakdown explained: three steps (start, rows, result), the inputs with a line each, then short notes."""
     eff, pi = ui.num(row["effective_average"]), ui.num(row["pi"], 2)
-    steps = [("Start", f"An average top-32 player throws <b>{ui.num(base)}</b>."),
-             ("Each row", "What the player's difference in that input is worth, in 3-dart-average points: "
-                          "▲ adds, ▼ takes away."),
-             ("Result", f"{ui.num(base)} + all rows = Effective Average <b>{eff}</b>, which gives the PI <b>{pi}</b>.")]
+    steps = [("Start", f"An average top-32 player: <b>{ui.num(base)}</b>."),
+             ("Each row", "The gap in that input, in average points (▲ adds, ▼ takes away)."),
+             ("Result", f"{ui.num(base)} + the rows = Effective Average <b>{eff}</b> → PI <b>{pi}</b>.")]
     html = HOW_CSS + "<div class='hr-steps'>" + "".join(
         f"<div class='hr-step'><span class='n'>{i}</span><b>{t}</b><div>{d}</div></div>"
         for i, (t, d) in enumerate(steps, 1)) + "</div>"
@@ -197,53 +197,40 @@ def _how_to_read(row: pd.Series, coef: pd.DataFrame, base: float) -> str:
     html += "<div class='hr-head'>The inputs of the PI</div>" + "".join(
         f"<div class='hr-in'><b>{INPUTS[p][0]}</b><span>{INPUTS[p][2]}</span></div>" for p in used)
     if "event_form" in coef.index:
-        html += ("<div class='hr-note event'>At a running tournament the model also uses the <b>form at this "
-                 "event</b> (the average in its matches so far against the usual level) for the chances of the next "
-                 "matches. It is not part of the PI.</div>")
+        html += ("<div class='hr-note event'>At a running tournament the model also adds the <b>form at this "
+                 "event</b> to the chances. It is not part of the PI.</div>")
     log = data.versioned("pi_selection_log")
     tested = [p for p in dict.fromkeys(log["predictor"]) if p not in coef.index] if len(log) else []
     if tested:
-        html += ("<div class='hr-note'>Tested but left out (reasons on the Methodology page): "
+        html += ("<div class='hr-note'>Tested, left out (see Methodology): "
                  + ", ".join(escape(ui.predictor_name(p)) for p in tested) + ".</div>")
-    html += (f"<div class='hr-note'><b style='color:{ui.TEXT}'>Performance Index:</b> "
-             f"{escape(ui.PI_HELP.split(': ', 1)[1])}</div>")
+    html += (f"<div class='hr-note'><b style='color:{ui.TEXT}'>PI</b> = 10 × the chance to beat an average top-32 "
+             "player in a typical match (first to 6 legs).</div>")
     return html
 
 
-def _form_card(row: pd.Series) -> str:
-    """How the player throws right now against the usual level: a state (in form / on par / out of form), the two
-    averages and what the number is. Context only: it is not part of the PI."""
+def _form_expander(row: pd.Series) -> None:
+    """Form (L3 major matches), context only: closed by default, the label already gives the state and the number;
+    inside the two averages and one short line."""
     form, usual = row.get("form_major_l3"), row.get("avg_major")
     if form is None or pd.isna(form) or usual is None or pd.isna(usual):
-        return ""
+        return
     arrow, word, colour = ui.form_state(form)
 
     def number(label: str, value: str, strong: bool = False) -> str:
-        return (f"<div style='flex:1 1 0;min-width:0;text-align:center;padding:0 10px;border-left:1px solid {ui.GRID}'>"
+        return (f"<div style='flex:1 1 0;min-width:0;text-align:center;padding:0 8px;border-left:1px solid {ui.GRID}'>"
                 f"<div style='{LABEL}'>{label}</div>"
-                f"<div style='font-size:1.6em;font-weight:700;color:{colour if strong else ui.TEXT};line-height:1.3'>"
+                f"<div style='font-size:1.45em;font-weight:700;color:{colour if strong else ui.TEXT};line-height:1.3'>"
                 f"{value}</div></div>")
-    return (f"<div style='border:1px solid {ui.GRID};border-left:4px solid {colour};border-radius:12px;"
-            f"padding:14px 16px;margin:4px 0 6px;max-width:760px'>"
-            f"<div style='display:flex;align-items:center;flex-wrap:wrap;gap:12px 0'>"
-            f"<div style='flex:1 1 160px;min-width:150px'><div style='{LABEL}'>{ui.FORM_LABEL}</div>"
-            f"<div style='font-size:1.35em;font-weight:700;color:{colour}'>{arrow} {word}</div></div>"
-            f"<div class='fc-nums' style='display:flex;flex:2 1 300px'>"
+    with st.expander(f"{ui.FORM_LABEL}: {arrow} {word}, {form:+.1f}", expanded=False):
+        st.markdown(
+            "<div class='fc-nums' style='display:flex;margin:2px 0 10px'>"
             + number("L3 major matches", f"{usual + form:.1f}")
             + number("L20 major matches", f"{usual:.1f}")
             + number("Difference", f"{form:+.1f}", strong=True)
-            + "</div></div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.74em;line-height:1.45;margin-top:10px'>"
-            f"Average in the last 3 major matches minus the last 20 · in form from {ui.FORM_BAND:+.0f}, out of form "
-            f"from −{ui.FORM_BAND:.0f} · context only, not part of the PI (it added nothing to the predictions).</div>"
-            "</div>")
-
-
-def _recent_form(row: pd.Series) -> None:
-    card = _form_card(row)
-    if card:
-        st.subheader("Recent form")
-        st.markdown(card, unsafe_allow_html=True)
+            + f"</div><div style='color:{ui.TEXT_2};font-size:0.8em;line-height:1.45'>"
+            f"In form from {ui.FORM_BAND:+.0f}, out of form from −{ui.FORM_BAND:.0f}. Context only, not part of the "
+            "PI: three matches added nothing to the predictions.</div>", unsafe_allow_html=True)
 
 
 def _last_matches(row: pd.Series, info_all: pd.DataFrame) -> None:
@@ -273,7 +260,8 @@ def _last_matches(row: pd.Series, info_all: pd.DataFrame) -> None:
             f"<div style='display:flex;align-items:center;gap:8px'>{me}"
             f"<div class='vs-centre' style='font-size:1.3em;font-weight:700;color:{ui.TEXT}'>{score}</div>{opp}</div>"
             f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{stats}</div></div>")
-    st.markdown("".join(cards), unsafe_allow_html=True)
+    joined = "".join(cards)
+    st.markdown(f"<div style='max-width:760px'>{joined}</div>", unsafe_allow_html=True)
 
 
 def _sentences(text: str, n: int) -> str:
@@ -408,7 +396,6 @@ def render() -> None:
 
     _header(name, row, info)
     _breakdown(row)
-    _recent_form(row)
 
     st.subheader("PI over time")
     hist = data.table("performance_index")
