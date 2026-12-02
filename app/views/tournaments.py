@@ -16,8 +16,6 @@ RISING_MONTHS = 3  # players to watch: PI change over this window
 DATE_COLOR = "#8cb8ee"  # soft blue, as the Effective Average in the player profile
 NO_DRAW = "no draw"  # a major in the calendar whose draw is not published yet
 UNRANKED = 500  # a player outside the Order of Merit, as in the benchmark (analytics/benchmark.py)
-BETTER = "#199e70"   # the better pick in the model card: the palette's aqua, softer than the status green
-WORSE = "#5f5e5a"
 
 
 def _photos() -> dict[str, str]:
@@ -154,61 +152,84 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-OOM_PICK_HELP = ("Model: the higher pre-match chance. Order of Merit: the higher-ranked player before the event.")
+OOM_PICK_HELP = "Favourite: the higher pre-match chance (model) or the higher-ranked player (Order of Merit)."
+MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # identities, as in a match-stats bar: model blue, ranking orange
+CAPS = f"color:{ui.TEXT_2};font-size:0.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase"
 
 
-def _bar_rows(rows: list[tuple[str, float, int]]) -> str:
-    """The model and the Order of Merit as two bars: the better one in aqua with its number in bold, the other grey."""
-    best = max(h / n for _, h, n in rows)
-    grid = "display:grid;grid-template-columns:auto minmax(50px,1fr) auto auto;gap:6px 10px;align-items:center"
-    cells = ""
-    for label, hits, n in rows:
-        share, top = hits / n, len(rows) > 1 and abs(hits / n - best) < 1e-9
-        color = BETTER if top else WORSE
-        cells += (f"<div style='color:{ui.TEXT if top else ui.TEXT_2};font-size:0.85em;white-space:nowrap'>{label}</div>"
-                  f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
-                  f"<div style='width:{100 * share:.1f}%;height:100%;background:{color};border-radius:4px'></div></div>"
-                  f"<div style='font-size:0.9em;font-weight:{700 if top else 400};color:{ui.TEXT if top else ui.TEXT_2};"
-                  f"font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap'>{100 * share:.0f}&nbsp;%</div>"
-                  f"<div style='font-size:0.75em;color:{ui.TEXT_2};font-variant-numeric:tabular-nums;white-space:nowrap'>"
-                  f"{hits:g}/{n}</div>")
-    return f"<div style='{grid}'>{cells}</div>"
+def _duel(model: tuple[float, int], oom: tuple[float, int] | None, big: bool = True) -> str:
+    """The model against the Order of Merit like a stat in a match centre: each side's share as a big number with
+    the picks under it, and a bar growing from the centre to each side. The leader in full colour and bright
+    text, the other muted."""
+    sides = [("Model (PI)", MODEL_COLOR, *model)] + ([("Order of Merit", OOM_COLOR, *oom)] if oom else [])
+    shares = [h / n for _, _, h, n in sides]
+    lead = max(shares)
+    size = "1.75em" if big else "1.2em"
+    heads, bars = "", ""
+    for i, ((name, colour, hits, n), share) in enumerate(zip(sides, shares)):
+        top = len(sides) == 1 or abs(share - lead) < 1e-9
+        align = "left" if i == 0 else "right"
+        dot = f"<span style='display:inline-block;width:8px;height:8px;border-radius:50%;background:{colour}'></span>"
+        label = f"{dot} {name}" if i == 0 else f"{name} {dot}"
+        number = (f"<span style='font-size:{size};font-weight:{800 if top else 500};line-height:1.15;"
+                  f"color:{ui.TEXT if top else ui.TEXT_2};font-variant-numeric:tabular-nums'>{100 * share:.{0 if big else 1}f}"
+                  f"<span style='font-size:0.6em;font-weight:600'>&nbsp;%</span></span>")
+        # small: the side's name next to its number on one line ("● Model 69.8 %" … "66.7 % Order of Merit ●")
+        small_name = f"<span style='color:{ui.TEXT_2};font-size:0.8em'>{label}</span>"
+        line = number if big else (f"{small_name} {number}" if i == 0 else f"{number} {small_name}")
+        heads += (f"<div style='text-align:{align};min-width:0'>"
+                  + (f"<div style='{CAPS};white-space:nowrap'>{label}</div>" if big else "")
+                  + f"<div style='white-space:nowrap'>{line}</div>"
+                  + (f"<div style='color:{ui.TEXT_2};font-size:0.75em;font-variant-numeric:tabular-nums'>"
+                     f"{hits:g} of {n}</div>" if big else "")
+                  + "</div>")
+        # the left bar grows from the centre to the left, the right one to the right
+        justify, radius = ("flex-end", "4px 0 0 4px") if i == 0 else ("flex-start", "0 4px 4px 0")
+        bars += (f"<div style='display:flex;justify-content:{justify};height:{8 if big else 6}px;"
+                 f"background:{ui.GRID};border-radius:{radius}'>"
+                 f"<div style='width:{100 * share:.1f}%;background:{colour};opacity:{1 if top else 0.4};"
+                 f"border-radius:{radius}'></div></div>")
+    cols = "1fr 1fr" if len(sides) == 2 else "1fr"
+    return (f"<div style='display:grid;grid-template-columns:{cols};gap:2px 18px;align-items:end'>{heads}</div>"
+            f"<div style='display:grid;grid-template-columns:{cols};gap:3px;margin-top:{8 if big else 5}px'>{bars}</div>")
+
+
+def _duel_waiting() -> str:
+    """The same duel before the first match: both sides with a dash and empty bars, so the card keeps its shape."""
+    heads = "".join(
+        f"<div style='text-align:{align}'><div style='{CAPS};white-space:nowrap'>{label}</div>"
+        f"<div style='font-size:1.75em;font-weight:500;line-height:1.15;color:{ui.TEXT_2}'>–</div>"
+        f"<div style='color:{ui.TEXT_2};font-size:0.75em'>after the first matches</div></div>"
+        for align, label in (("left", f"<span style='color:{MODEL_COLOR}'>●</span> Model (PI)"),
+                             ("right", f"Order of Merit <span style='color:{OOM_COLOR}'>●</span>")))
+    bars = "".join(f"<div style='height:8px;background:{ui.GRID};border-radius:{r}'></div>"
+                   for r in ("4px 0 0 4px", "0 4px 4px 0"))
+    return (f"<div style='display:grid;grid-template-columns:1fr 1fr;gap:2px 18px;align-items:end'>{heads}</div>"
+            f"<div style='display:grid;grid-template-columns:1fr 1fr;gap:3px;margin-top:8px'>{bars}</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
-    """How often the pre-match pick won: the model against the Order of Merit as bars, the better one green; then the
-    same over all backtested majors in one line."""
-    label = (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Pre-match favourite won · "
-             f"<b style='color:{ui.TEXT}'>this event</b></div>")
+    """How often each side's pre-match favourite won: this event as a big duel, the backtested majors as a small one
+    below a divider with the long-run lead, and what "favourite" means in one line."""
+    html = f"<div style='{CAPS};margin-bottom:8px'>Favourite won · this event</div>"
     if not picks:
-        body = (f"<div style='color:{ui.TEXT_2};font-size:0.85em'>Model vs Order of Merit appears once the first "
-                "matches are played.</div>")
+        html += _duel_waiting()
     else:
         n, model, oom = picks
-        body = _bar_rows([("Model (PI)", model, n)] + ([("Order of Merit", oom, n)] if oom is not None else []))
-    # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
-    body += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>{OOM_PICK_HELP}</div>"
+        html += _duel((model, n), (oom, n) if oom is not None else None)
     if all_picks and all_picks[2] is not None:
-        # The long run, set apart below a divider: over all backtested majors, and by how much the better pick wins
-        # more often.
         an, am, ao = all_picks
         lead = 100 * (am - ao) / an
-        who = "model" if lead >= 0 else "Order of Merit"
-
-        def val(v, best):
-            return (f"<b style='color:{ui.TEXT}'>{100 * v / an:.1f}&nbsp;%</b>" if best
-                    else f"<span style='color:{ui.TEXT_2}'>{100 * v / an:.1f}&nbsp;%</span>")
-        body += (f"<div style='border-top:1px dashed {ui.GRID};margin-top:9px;padding-top:8px'>"
-                 f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:5px'>"
-                 f"<b style='color:{ui.TEXT}'>All {events} backtested majors</b> · {an}&nbsp;matches</div>"
-                 f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;"
-                 f"background:rgba(25,158,112,0.12);border-radius:8px;padding:6px 10px'>"
-                 f"<div style='min-width:0;font-size:0.85em'>Model {val(am, am >= ao)} "
-                 f"<span style='color:{ui.TEXT_2}'>vs</span> {val(ao, ao > am)} Order of Merit</div>"
-                 f"<div style='text-align:center;flex:none'><div style='background:{BETTER};color:#fff;border-radius:999px;"
-                 f"padding:2px 10px;font-weight:700;font-size:0.8em;white-space:nowrap'>+{abs(lead):.1f} pts</div>"
-                 f"<div style='color:{ui.TEXT_2};font-size:0.7em;margin-top:1px'>for the {who}</div></div></div></div>")
-    return label + body
+        who, colour = ("Model", MODEL_COLOR) if lead >= 0 else ("Order of Merit", OOM_COLOR)
+        html += (f"<div style='border-top:1px solid {ui.GRID};margin-top:11px;padding-top:9px'>"
+                 f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px'>"
+                 f"<div style='{CAPS}'>All {events} backtested majors · {an}&nbsp;matches</div>"
+                 f"<div style='flex:none;border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:1px 9px;"
+                 f"font-size:0.74em;font-weight:700;white-space:nowrap'>{who} +{abs(lead):.1f} pts</div></div>"
+                 + _duel((am, an), (ao, an), big=False) + "</div>")
+    # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
+    html += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:8px'>{OOM_PICK_HELP}</div>"
+    return html
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
