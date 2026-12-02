@@ -157,41 +157,35 @@ MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # identities, as in a match
 CAPS = f"color:{ui.TEXT_2};font-size:0.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase"
 
 
-def _duel(model: tuple[float, int], oom: tuple[float, int] | None, big: bool = True) -> str:
+def _duel(model: tuple[float, int], oom: tuple[float, int] | None) -> str:
     """The model against the Order of Merit like a stat in a match centre: each side's share as a big number with
     the picks under it, and a bar growing from the centre to each side. The leader in full colour and bright
     text, the other muted."""
     sides = [("Model (PI)", MODEL_COLOR, *model)] + ([("Order of Merit", OOM_COLOR, *oom)] if oom else [])
     shares = [h / n for _, _, h, n in sides]
     lead = max(shares)
-    size = "1.75em" if big else "1.2em"
     heads, bars = "", ""
     for i, ((name, colour, hits, n), share) in enumerate(zip(sides, shares)):
         top = len(sides) == 1 or abs(share - lead) < 1e-9
         align = "left" if i == 0 else "right"
         dot = f"<span style='display:inline-block;width:8px;height:8px;border-radius:50%;background:{colour}'></span>"
         label = f"{dot} {name}" if i == 0 else f"{name} {dot}"
-        number = (f"<span style='font-size:{size};font-weight:{800 if top else 500};line-height:1.15;"
-                  f"color:{ui.TEXT if top else ui.TEXT_2};font-variant-numeric:tabular-nums'>{100 * share:.{0 if big else 1}f}"
-                  f"<span style='font-size:0.6em;font-weight:600'>&nbsp;%</span></span>")
-        # small: the side's name next to its number on one line ("● Model 69.8 %" … "66.7 % Order of Merit ●")
-        small_name = f"<span style='color:{ui.TEXT_2};font-size:0.8em'>{label}</span>"
-        line = number if big else (f"{small_name} {number}" if i == 0 else f"{number} {small_name}")
         heads += (f"<div style='text-align:{align};min-width:0'>"
-                  + (f"<div style='{CAPS};white-space:nowrap'>{label}</div>" if big else "")
-                  + f"<div style='white-space:nowrap'>{line}</div>"
-                  + (f"<div style='color:{ui.TEXT_2};font-size:0.75em;font-variant-numeric:tabular-nums'>"
-                     f"{hits:g} of {n}</div>" if big else "")
-                  + "</div>")
+                  f"<div style='{CAPS};white-space:nowrap'>{label}</div>"
+                  f"<div style='font-size:1.75em;font-weight:{800 if top else 500};line-height:1.15;"
+                  f"color:{ui.TEXT if top else ui.TEXT_2};font-variant-numeric:tabular-nums'>{100 * share:.0f}"
+                  f"<span style='font-size:0.6em;font-weight:600'>&nbsp;%</span></div>"
+                  f"<div style='color:{ui.TEXT_2};font-size:0.75em;font-variant-numeric:tabular-nums'>"
+                  f"{hits:g} of {n}</div></div>")
         # the left bar grows from the centre to the left, the right one to the right
         justify, radius = ("flex-end", "4px 0 0 4px") if i == 0 else ("flex-start", "0 4px 4px 0")
-        bars += (f"<div style='display:flex;justify-content:{justify};height:{8 if big else 6}px;"
+        bars += (f"<div style='display:flex;justify-content:{justify};height:8px;"
                  f"background:{ui.GRID};border-radius:{radius}'>"
                  f"<div style='width:{100 * share:.1f}%;background:{colour};opacity:{1 if top else 0.4};"
                  f"border-radius:{radius}'></div></div>")
     cols = "1fr 1fr" if len(sides) == 2 else "1fr"
     return (f"<div style='display:grid;grid-template-columns:{cols};gap:2px 18px;align-items:end'>{heads}</div>"
-            f"<div style='display:grid;grid-template-columns:{cols};gap:3px;margin-top:{8 if big else 5}px'>{bars}</div>")
+            f"<div style='display:grid;grid-template-columns:{cols};gap:3px;margin-top:8px'>{bars}</div>")
 
 
 def _duel_waiting() -> str:
@@ -209,8 +203,8 @@ def _duel_waiting() -> str:
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
-    """How often each side's pre-match favourite won: this event as a big duel, the backtested majors as a small one
-    below a divider with the long-run lead, and what "favourite" means in one line."""
+    """How often each side's pre-match favourite won: this event as a duel, the backtested majors in one line below
+    a divider with the long-run lead as a bubble, and what "favourite" means."""
     html = f"<div style='{CAPS};margin-bottom:8px'>Favourite won · this event</div>"
     if not picks:
         html += _duel_waiting()
@@ -221,12 +215,19 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
         an, am, ao = all_picks
         lead = 100 * (am - ao) / an
         who, colour = ("Model", MODEL_COLOR) if lead >= 0 else ("Order of Merit", OOM_COLOR)
+
+        def val(v, best):
+            return (f"<b style='color:{ui.TEXT}'>{100 * v / an:.1f}&nbsp;%</b>" if best
+                    else f"<span style='color:{ui.TEXT_2}'>{100 * v / an:.1f}&nbsp;%</span>")
+        # The long run below a divider: one line in a box tinted with the leader's colour, the lead as a bubble.
         html += (f"<div style='border-top:1px solid {ui.GRID};margin-top:11px;padding-top:9px'>"
-                 f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px'>"
-                 f"<div style='{CAPS}'>All {events} backtested majors · {an}&nbsp;matches</div>"
+                 f"<div style='{CAPS};margin-bottom:6px'>All {events} backtested majors · {an}&nbsp;matches</div>"
+                 f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;"
+                 f"background:{colour}1f;border-radius:8px;padding:7px 10px'>"
+                 f"<div style='min-width:0;font-size:0.86em'>Model {val(am, am >= ao)} "
+                 f"<span style='color:{ui.TEXT_2}'>vs</span> {val(ao, ao > am)} Order&nbsp;of&nbsp;Merit</div>"
                  f"<div style='flex:none;border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:1px 9px;"
-                 f"font-size:0.74em;font-weight:700;white-space:nowrap'>{who} +{abs(lead):.1f} pts</div></div>"
-                 + _duel((am, an), (ao, an), big=False) + "</div>")
+                 f"font-size:0.74em;font-weight:700;white-space:nowrap'>{who} +{abs(lead):.1f} pts</div></div></div>")
     # Explained in plain text: hover tooltips do not work on phones (and title attributes are unreliable here).
     html += f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:8px'>{OOM_PICK_HELP}</div>"
     return html
