@@ -1,5 +1,5 @@
-"""Player Profile: photo, Order of Merit and PI, the PI breakdown (with how to read it and the recent form), PI
-over time, the last matches, profile, titles."""
+"""Player Profile: photo, Order of Merit and PI, the PI breakdown (with how to read it), PI over
+time, the last matches, profile, titles."""
 
 import json
 import re
@@ -87,14 +87,6 @@ def _header(name: str, row: pd.Series, info: pd.Series) -> None:
                 f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{label}</span>"
                 f"<b style='color:{ui.TEXT};font-size:1.05em'>{value}</b></span>")
 
-    # Form (last 3 major matches vs the last 20): the state's arrow in its colour, the number in text colour.
-    # What it means is explained in the Recent form section below.
-    form = row.get("form_major_l3")
-    form_chip = ""
-    if form is not None and pd.notna(form):
-        arrow, _, colour = ui.form_state(form)
-        form_chip = chip(ui.FORM_LABEL, f"<span style='color:{colour}'>{arrow}</span> {form:+.1f}")
-
     # One HTML card (flexbox), so the photo, the name and both numbers share one vertical centre line. On a phone
     # (ui.CSS) the photo sits next to the name and the two numbers share a row below.
     st.markdown(
@@ -106,7 +98,7 @@ def _header(name: str, row: pd.Series, info: pd.Series) -> None:
         f"<div class='big' style='font-size:2.1em;font-weight:700;line-height:1.2;color:{ui.TEXT}'>{escape(name)}</div>"
         f"<div style='color:{ui.TEXT_2};margin-top:4px'>{' · '.join(s for s in sub if s)}</div>"
         f"<div style='display:flex;flex-wrap:wrap;gap:8px;margin-top:10px'>"
-        + chip("PDC Order of Merit", oom_txt) + chip("PI ranking", f"#{int(row['rank'])}") + form_chip + "</div></div>"
+        + chip("PDC Order of Merit", oom_txt) + chip("PI ranking", f"#{int(row['rank'])}") + "</div></div>"
         f"<div class='ph-metrics' style='display:flex;flex:0 0 auto'>"
         + metric("Performance Index", ui.num(row["pi"], 2), "5.0 = average top-32 player")
         + metric("Effective Average", ui.num(row["effective_average"]),
@@ -161,7 +153,6 @@ def _breakdown(row: pd.Series) -> None:
         with st.container(key="howto"):  # as wide as the table (ui.CSS)
             with st.expander("How to read the breakdown", expanded=False):
                 st.markdown(_how_to_read(row, coef, base), unsafe_allow_html=True)
-            _form_expander(row)
 
 
 HOW_CSS = f"""<style>
@@ -207,30 +198,6 @@ def _how_to_read(row: pd.Series, coef: pd.DataFrame, base: float) -> str:
     html += (f"<div class='hr-note'><b style='color:{ui.TEXT}'>PI</b> = 10 × the chance to beat an average top-32 "
              "player in a typical match (first to 6 legs).</div>")
     return html
-
-
-def _form_expander(row: pd.Series) -> None:
-    """Form (L3 major matches), context only: closed by default, the label already gives the state and the number;
-    inside the two averages and one short line."""
-    form, usual = row.get("form_major_l3"), row.get("avg_major")
-    if form is None or pd.isna(form) or usual is None or pd.isna(usual):
-        return
-    arrow, word, colour = ui.form_state(form)
-
-    def number(label: str, value: str, strong: bool = False) -> str:
-        return (f"<div style='flex:1 1 0;min-width:0;text-align:center;padding:0 8px;border-left:1px solid {ui.GRID}'>"
-                f"<div style='{LABEL}'>{label}</div>"
-                f"<div style='font-size:1.45em;font-weight:700;color:{colour if strong else ui.TEXT};line-height:1.3'>"
-                f"{value}</div></div>")
-    with st.expander(f"{ui.FORM_LABEL}: {arrow} {word}, {form:+.1f}", expanded=False):
-        st.markdown(
-            "<div class='fc-nums' style='display:flex;margin:2px 0 10px'>"
-            + number("L3 major matches", f"{usual + form:.1f}")
-            + number("L20 major matches", f"{usual:.1f}")
-            + number("Difference", f"{form:+.1f}", strong=True)
-            + f"</div><div style='color:{ui.TEXT_2};font-size:0.8em;line-height:1.45'>"
-            f"In form from {ui.FORM_BAND:+.0f}, out of form from −{ui.FORM_BAND:.0f}. Context only, not part of the "
-            "PI: three matches added nothing to the predictions.</div>", unsafe_allow_html=True)
 
 
 def _last_matches(row: pd.Series, info_all: pd.DataFrame) -> None:
