@@ -244,6 +244,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   .st-key-event .react-aria-ComboBox * {{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
+  .tc-card {{font-size:0.86rem;padding:12px 13px !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
