@@ -73,8 +73,8 @@ def num(x, digits: int = 1) -> str:
     return "–" if x is None or pd.isna(x) else f"{x:.{digits}f}"
 
 
-# Form (last 3 majors): the 3-dart average in the last 3 major matches minus the last 20. Context only, not in the PI.
-FORM_LABEL = "Form (last 3 majors)"
+# Form (L3 major matches): the 3-dart average in the last 3 major matches minus the last 20. Context only, not in the PI.
+FORM_LABEL = "Form (L3 major matches)"
 FORM_BAND = 2.0   # about half the ranked players are more than 2 points off their usual level
 
 
@@ -226,6 +226,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
                                               min-height:44px}}
 .st-key-event .react-aria-ComboBox > div:hover {{border-color:{SERIES[0]}}}
 @media (min-width: 641px) {{ .st-key-event {{max-width:640px;margin-bottom:1.6rem}} .st-key-event input {{font-weight:600}} }}
+.st-key-howto {{max-width:760px}}
 .sec-div {{border:none;border-top:1px solid {GRID};margin:1.1rem 0 0.2rem}}
 @media (min-width: 641px) {{ .sec-div {{margin:2rem 0 0.6rem}} }}
 .pc-card {{padding:7px 10px;margin:6px 0}}

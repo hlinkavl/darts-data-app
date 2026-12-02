@@ -1,4 +1,5 @@
-"""Player Profile: photo, Order of Merit and PI, the PI breakdown, PI over time, recent form, profile, titles."""
+"""Player Profile: photo, Order of Merit and PI, the PI breakdown, recent form, PI over time, the last matches,
+profile, titles."""
 
 import json
 import re
@@ -158,29 +159,55 @@ def _breakdown(row: pd.Series) -> None:
                  f"<div style='text-align:right;color:{ui.WIN if pts >= 0 else ui.LOSS};font-weight:700'>{gap}</div></div>")
     st.markdown(f"<div style='max-width:760px;padding-bottom:20px'>{html}</div>", unsafe_allow_html=True)
     if base is not None and pd.notna(base):
-        with st.expander("How to read the breakdown"):
-            eff, pi = ui.num(row["effective_average"]), ui.num(row["pi"], 2)
-            steps = [f"<b>Start:</b> an average top-32 player throws <b>{ui.num(base)}</b>.",
-                     "<b>Each row:</b> what the player's difference in that input is worth, in 3-dart-average points "
-                     "(▲ adds, ▼ takes away).",
-                     f"<b>Result:</b> {ui.num(base)} + all rows = Effective Average <b>{eff}</b>, which gives the "
-                     f"<b>PI {pi}</b>."]
-            used = [p for p in coef.index if p in INPUTS]
-            inputs = "".join(f"<li><b>{INPUTS[p][0]}</b>: {INPUTS[p][2]}</li>" for p in used)
-            log = data.versioned("pi_selection_log")
-            tested = ([p for p in dict.fromkeys(log["predictor"]) if p not in coef.index] if len(log) else [])
-            others = ", ".join(escape(ui.predictor_name(p)) for p in tested)
-            right = (f"<div style='border-top:1px solid {ui.GRID};margin-top:10px;padding-top:10px'>"
-                     f"Tested but left out (reasons on the Methodology page): {others}.</div>") if tested else ""
-            st.markdown(f"<div style='color:{ui.TEXT_2};font-size:0.88em;line-height:1.55'>"
-                        + "".join(f"<div style='margin-bottom:4px'>{t}</div>" for t in steps)
-                        + f"<div style='margin-top:10px'>The inputs of the PI:</div><ul style='margin:0 0 6px'>{inputs}</ul>"
-                        + ("<div>At a running tournament the model also uses the <b>form at this event</b> (the "
-                           "average in its matches so far against the usual level) for the chances of the next "
-                           "matches; it is not part of the PI.</div>" if "event_form" in coef.index else "")
-                        + f"{right}"
-                        f"<div style='margin-top:8px'><b>Performance Index</b>: {escape(ui.PI_HELP.split(': ', 1)[1])}</div>"
-                        "</div>", unsafe_allow_html=True)
+        with st.container(key="howto"), st.expander("How to read the breakdown"):  # as wide as the table (ui.CSS)
+            st.markdown(_how_to_read(row, coef, base), unsafe_allow_html=True)
+
+
+HOW_CSS = f"""<style>
+.hr-steps {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:2px 0 14px}}
+.hr-step {{border:1px solid {ui.GRID};border-radius:10px;padding:11px 13px;background:#20201f}}
+.hr-step .n {{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;
+             background:{ui.SERIES[0]}33;color:#8fbaf0;font-weight:700;font-size:0.8em;margin-right:8px}}
+.hr-step b {{color:{ui.TEXT}}}
+.hr-step div {{color:{ui.TEXT_2};font-size:0.86em;line-height:1.5;margin-top:6px}}
+.hr-head {{color:{ui.TEXT_2};font-size:0.74em;font-weight:700;letter-spacing:.07em;text-transform:uppercase;
+          margin:4px 0 4px}}
+.hr-in {{display:grid;grid-template-columns:minmax(150px,1fr) 2fr;gap:12px;padding:8px 0;border-top:1px solid {ui.GRID};
+        font-size:0.88em;line-height:1.45}}
+.hr-in b {{color:{ui.TEXT}}}
+.hr-in span {{color:{ui.TEXT_2}}}
+.hr-note {{margin-top:10px;border-radius:8px;padding:9px 12px;font-size:0.84em;line-height:1.5;color:{ui.TEXT_2};
+          background:#262624}}
+.hr-note.event {{background:{ui.SERIES[2]}1f}}
+@media (max-width: 640px) {{ .hr-steps {{grid-template-columns:1fr}} .hr-in {{grid-template-columns:1fr;gap:2px}} }}
+</style>"""
+
+
+def _how_to_read(row: pd.Series, coef: pd.DataFrame, base: float) -> str:
+    """The breakdown explained: three steps (start, rows, result), the inputs with a line each, then short notes."""
+    eff, pi = ui.num(row["effective_average"]), ui.num(row["pi"], 2)
+    steps = [("Start", f"An average top-32 player throws <b>{ui.num(base)}</b>."),
+             ("Each row", "What the player's difference in that input is worth, in 3-dart-average points: "
+                          "▲ adds, ▼ takes away."),
+             ("Result", f"{ui.num(base)} + all rows = Effective Average <b>{eff}</b>, which gives the PI <b>{pi}</b>.")]
+    html = HOW_CSS + "<div class='hr-steps'>" + "".join(
+        f"<div class='hr-step'><span class='n'>{i}</span><b>{t}</b><div>{d}</div></div>"
+        for i, (t, d) in enumerate(steps, 1)) + "</div>"
+    used = [p for p in coef.index if p in INPUTS]
+    html += "<div class='hr-head'>The inputs of the PI</div>" + "".join(
+        f"<div class='hr-in'><b>{INPUTS[p][0]}</b><span>{INPUTS[p][2]}</span></div>" for p in used)
+    if "event_form" in coef.index:
+        html += ("<div class='hr-note event'>At a running tournament the model also uses the <b>form at this "
+                 "event</b> (the average in its matches so far against the usual level) for the chances of the next "
+                 "matches. It is not part of the PI.</div>")
+    log = data.versioned("pi_selection_log")
+    tested = [p for p in dict.fromkeys(log["predictor"]) if p not in coef.index] if len(log) else []
+    if tested:
+        html += ("<div class='hr-note'>Tested but left out (reasons on the Methodology page): "
+                 + ", ".join(escape(ui.predictor_name(p)) for p in tested) + ".</div>")
+    html += (f"<div class='hr-note'><b style='color:{ui.TEXT}'>Performance Index:</b> "
+             f"{escape(ui.PI_HELP.split(': ', 1)[1])}</div>")
+    return html
 
 
 def _form_card(row: pd.Series) -> str:
@@ -202,25 +229,25 @@ def _form_card(row: pd.Series) -> str:
             f"<div style='flex:1 1 160px;min-width:150px'><div style='{LABEL}'>{ui.FORM_LABEL}</div>"
             f"<div style='font-size:1.35em;font-weight:700;color:{colour}'>{arrow} {word}</div></div>"
             f"<div class='fc-nums' style='display:flex;flex:2 1 300px'>"
-            + number("Last 3", f"{usual + form:.1f}")
-            + number("Last 20", f"{usual:.1f}")
+            + number("L3 major matches", f"{usual + form:.1f}")
+            + number("L20 major matches", f"{usual:.1f}")
             + number("Difference", f"{form:+.1f}", strong=True)
             + "</div></div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.84em;line-height:1.5;margin-top:12px;"
-            f"border-top:1px solid {ui.GRID};padding-top:10px'>"
-            "The 3-dart average in the player's last 3 major matches minus the average in the last 20. "
-            f"In form from {ui.FORM_BAND:+.0f}, out of form from −{ui.FORM_BAND:.0f}. "
-            "Three matches are a small sample, so this is <b>context only, not part of the PI</b>: tested in "
-            "December 2026, it added nothing to the predictions next to the 20-match average. At a running "
-            "tournament the model uses the <b>form at this event</b> instead.</div></div>")
+            f"<div style='color:{ui.TEXT_2};font-size:0.74em;line-height:1.45;margin-top:10px'>"
+            f"Average in the last 3 major matches minus the last 20 · in form from {ui.FORM_BAND:+.0f}, out of form "
+            f"from −{ui.FORM_BAND:.0f} · context only, not part of the PI (it added nothing to the predictions).</div>"
+            "</div>")
 
 
-def _recent_form(row: pd.Series, info_all: pd.DataFrame) -> None:
-    st.subheader("Recent form")
+def _recent_form(row: pd.Series) -> None:
     card = _form_card(row)
     if card:
+        st.subheader("Recent form")
         st.markdown(card, unsafe_allow_html=True)
-    st.markdown(f"<div style='{LABEL};margin-top:14px'>Last 5 matches</div>", unsafe_allow_html=True)
+
+
+def _last_matches(row: pd.Series, info_all: pd.DataFrame) -> None:
+    st.subheader("Last 5 matches")
     recent = data.table("player_recent_matches")
     recent = recent[recent["player_key"] == row["player_key"]].sort_values("recency").head(5)
     if recent.empty:
@@ -381,6 +408,7 @@ def render() -> None:
 
     _header(name, row, info)
     _breakdown(row)
+    _recent_form(row)
 
     st.subheader("PI over time")
     hist = data.table("performance_index")
@@ -388,7 +416,7 @@ def render() -> None:
                     config={"displayModeBar": False})
     st.caption("Monthly snapshots, each computed only from matches before that date (with the current model's weights).")
 
-    _recent_form(row, info_all)
+    _last_matches(row, info_all)
     _form_and_news(int(row["player_key"]))
     _profile(info)
     _titles(int(row["player_key"]), info)
