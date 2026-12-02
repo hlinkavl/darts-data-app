@@ -87,12 +87,13 @@ def _header(name: str, row: pd.Series, info: pd.Series) -> None:
                 f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{label}</span>"
                 f"<b style='color:{ui.TEXT};font-size:1.05em'>{value}</b></span>")
 
-    # Recent form (last 3 major matches vs the last 20): an arrow in the win/loss colour, the number in text colour.
+    # Form (last 3 major matches vs the last 20): the state's arrow in its colour, the number in text colour.
+    # What it means is explained in the Recent form section below.
     form = row.get("form_major_l3")
     form_chip = ""
     if form is not None and pd.notna(form):
-        arrow = f"<span style='color:{ui.WIN if form >= 0 else ui.LOSS}'>{'▲' if form >= 0 else '▼'}</span>"
-        form_chip = chip("Recent form", f"{arrow} {form:+.2f}")
+        arrow, _, colour = ui.form_state(form)
+        form_chip = chip(ui.FORM_LABEL, f"<span style='color:{colour}'>{arrow}</span> {form:+.1f}")
 
     # One HTML card (flexbox), so the photo, the name and both numbers share one vertical centre line. On a phone
     # (ui.CSS) the photo sits next to the name and the two numbers share a row below.
@@ -182,13 +183,44 @@ def _breakdown(row: pd.Series) -> None:
                         "</div>", unsafe_allow_html=True)
 
 
+def _form_card(row: pd.Series) -> str:
+    """How the player throws right now against the usual level: a state (in form / on par / out of form), the two
+    averages and what the number is. Context only: it is not part of the PI."""
+    form, usual = row.get("form_major_l3"), row.get("avg_major")
+    if form is None or pd.isna(form) or usual is None or pd.isna(usual):
+        return ""
+    arrow, word, colour = ui.form_state(form)
+
+    def number(label: str, value: str, strong: bool = False) -> str:
+        return (f"<div style='flex:1 1 0;min-width:0;text-align:center;padding:0 10px;border-left:1px solid {ui.GRID}'>"
+                f"<div style='{LABEL}'>{label}</div>"
+                f"<div style='font-size:1.6em;font-weight:700;color:{colour if strong else ui.TEXT};line-height:1.3'>"
+                f"{value}</div></div>")
+    return (f"<div style='border:1px solid {ui.GRID};border-left:4px solid {colour};border-radius:12px;"
+            f"padding:14px 16px;margin:4px 0 6px;max-width:760px'>"
+            f"<div style='display:flex;align-items:center;flex-wrap:wrap;gap:12px 0'>"
+            f"<div style='flex:1 1 160px;min-width:150px'><div style='{LABEL}'>{ui.FORM_LABEL}</div>"
+            f"<div style='font-size:1.35em;font-weight:700;color:{colour}'>{arrow} {word}</div></div>"
+            f"<div class='fc-nums' style='display:flex;flex:2 1 300px'>"
+            + number("Last 3", f"{usual + form:.1f}")
+            + number("Last 20", f"{usual:.1f}")
+            + number("Difference", f"{form:+.1f}", strong=True)
+            + "</div></div>"
+            f"<div style='color:{ui.TEXT_2};font-size:0.84em;line-height:1.5;margin-top:12px;"
+            f"border-top:1px solid {ui.GRID};padding-top:10px'>"
+            "The 3-dart average in the player's last 3 major matches minus the average in the last 20. "
+            f"In form from {ui.FORM_BAND:+.0f}, out of form from −{ui.FORM_BAND:.0f}. "
+            "Three matches are a small sample, so this is <b>context only, not part of the PI</b>: tested in "
+            "December 2026, it added nothing to the predictions next to the 20-match average. At a running "
+            "tournament the model uses the <b>form at this event</b> instead.</div></div>")
+
+
 def _recent_form(row: pd.Series, info_all: pd.DataFrame) -> None:
     st.subheader("Recent form")
-    form, usual = row.get("form_major_l3"), row.get("avg_major")
-    if form is not None and pd.notna(form) and usual is not None and pd.notna(usual):
-        st.markdown(f"Last 3 major matches: **{usual + form:.1f}** average, **{form:+.1f}** "
-                    f"{'above' if form >= 0 else 'below'} the usual {usual:.1f} (last 20 major matches). "
-                    "This recent form is part of the PI.")
+    card = _form_card(row)
+    if card:
+        st.markdown(card, unsafe_allow_html=True)
+    st.markdown(f"<div style='{LABEL};margin-top:14px'>Last 5 matches</div>", unsafe_allow_html=True)
     recent = data.table("player_recent_matches")
     recent = recent[recent["player_key"] == row["player_key"]].sort_values("recency").head(5)
     if recent.empty:

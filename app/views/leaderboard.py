@@ -145,7 +145,7 @@ def render() -> None:
     rows = [("PI", ui.num(ra["pi"], 2), ui.num(rb["pi"], 2)),
             ("Effective Average", ui.num(ra["effective_average"]), ui.num(rb["effective_average"])),
             ("3-Dart Average on majors (L20)", ui.num(ra["avg_major"], 2), ui.num(rb["avg_major"], 2)),
-            ("Recent form", ui.signed(ra.get(form)), ui.signed(rb.get(form))),
+            (ui.FORM_LABEL, ui.signed(ra.get(form), 1), ui.signed(rb.get(form), 1)),
             ("Order of Merit", _oom(ra), _oom(rb))]
     short = ui.surnames([a, b])
     grid = "display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:8px;padding:8px 4px;align-items:center"

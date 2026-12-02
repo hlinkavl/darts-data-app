@@ -73,6 +73,22 @@ def num(x, digits: int = 1) -> str:
     return "–" if x is None or pd.isna(x) else f"{x:.{digits}f}"
 
 
+# Form (last 3 majors): the 3-dart average in the last 3 major matches minus the last 20. Context only, not in the PI.
+FORM_LABEL = "Form (last 3 majors)"
+FORM_BAND = 2.0   # about half the ranked players are more than 2 points off their usual level
+
+
+def form_state(x) -> tuple[str, str, str]:
+    """(arrow, word, colour) for a form value: in form / on par / out of form."""
+    if x is None or pd.isna(x):
+        return "", "", TEXT_2
+    if x >= FORM_BAND:
+        return "▲", "In form", WIN
+    if x <= -FORM_BAND:
+        return "▼", "Out of form", LOSS
+    return "●", "On par", TEXT_2
+
+
 def signed(x, digits: int = 2) -> str:
     return "–" if x is None or pd.isna(x) else f"{x:+.{digits}f}"
 
@@ -239,6 +255,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   .st-key-event .react-aria-ComboBox * {{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
+  .fc-nums > div:first-child {{border-left:none !important;padding-left:0 !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
