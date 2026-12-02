@@ -225,3 +225,20 @@ def test_a_duplicate_spelling_resolves_to_the_key_with_data():
     assert bracket.name_index(players, {11})[bracket.normalize_name("Niels Heinsøe")] == 11
     assert bracket.name_index(players, {10})[bracket.normalize_name("Niels Heinsoe")] == 10
     assert bracket.name_index(players)[bracket.normalize_name("Luke Littler")] == 12
+
+
+def test_draw_without_a_finals_bracket_gets_its_finals_from_the_sections():
+    """World Championship 2027 in early December: 2 section brackets of 16 and no finals bracket yet. The section
+    winners meet in a final whose format comes from the page's format table."""
+    def section(s):
+        rows = [f"| RD{r}=Round {r} (best of 5 sets)" for r in range(1, 5)]
+        rows += [f"| RD1-team{i:02d}=Player {s}{i}" for i in range(1, 17)]
+        rows += ["| RD4-team01='''Player 1'''", "| RD4-score01=4", "| RD4-team02=Player 9", "| RD4-score02=1"] if s == "A" \
+            else ["| RD4-team01=Player 2", "| RD4-team02=Player 3"]
+        return f"\n===Section {s}===\n{{{{16TeamBracket\n" + "\n".join(rows) + "\n}}\n"
+    text = "{|\n!Round\n!Best of (sets)\n|-\n|Final || 13 || 7\n|}\n" + section("A") + section("B")
+    draw = bracket.build_draw("test", text)
+    assert draw is not None and len(draw.players) == 32
+    final = draw.rounds[-1]
+    assert (final.name, final.first_to, final.unit) == ("Final", 7, "sets")
+    assert final.matches[0].player_a == "Player 1" and final.matches[0].player_b is None  # section B not decided

@@ -210,6 +210,35 @@ def parse_blocks(wikitext: str) -> list[dict]:
     return blocks
 
 
+FINAL_ROUND_NAMES = ["Quarter-finals", "Semi-finals", "Final"]
+
+
+def _missing_finals(sections: list[dict], wikitext: str) -> list[dict]:
+    """The finals bracket for sections that each end with one winner (2, 4 or 8 sections), when the page has none
+    yet: section 1's winner meets section 2's, 3 meets 4, and so on (as in the finals bracket the page adds later).
+    Players appear once the sections are decided. Formats from a format table row ("Quarter-finals || 9 || 5"),
+    else unknown (a typical match). [] if the sections do not fit."""
+    n = len(sections)
+    if n < 2 or n & (n - 1) or n > 8 or len({(s["size"], len(s["rounds"])) for s in sections}) != 1:
+        return []
+    if any(len(s["rounds"][-1].matches) != 1 for s in sections):
+        return []
+    unit = re.search(r"Best of \((sets|legs)\)", wikitext, re.I)
+    rounds = []
+    for r, name in enumerate(FINAL_ROUND_NAMES[-(n.bit_length() - 1):]):
+        best_of = re.search(rf"\|\s*{re.escape(name)}\s*\|\|\s*(\d+)", wikitext)
+        rnd = Round(name, (int(best_of.group(1)) + 1) // 2 if best_of and unit else None,
+                    unit.group(1).lower() if best_of and unit else None)
+        for k in range(n >> (r + 1)):
+            a = b = None
+            if r == 0:
+                a, b = (sections[2 * k]["rounds"][-1].matches[0].winner,
+                        sections[2 * k + 1]["rounds"][-1].matches[0].winner)
+            rnd.matches.append(Match(slot=k, player_a=a, player_b=b))
+        rounds.append(rnd)
+    return [{"heading": "Finals", "size": n, "rounds": rounds, "byes": False}]
+
+
 def build_draw(title: str, wikitext: str) -> Draw | None:
     """Combine section brackets and the finals bracket into one draw, or None if no supported draw exists.
     Empty first-round slots (byes) are kept as None; the other player goes through."""
@@ -221,6 +250,10 @@ def build_draw(title: str, wikitext: str) -> Draw | None:
         return draw if len(draw.players) >= MIN_DRAW_SIZE else None
     finals = [b for b in blocks if b["heading"].lower().startswith("final")]
     sections = [b for b in blocks if b not in finals]
+    if not finals and sections:
+        # A draw published before its finals bracket (World Championship 2027 in early December): the sections'
+        # winners meet in rounds of their own, formats from the page's format table.
+        finals = _missing_finals(sections, wikitext)
     if len(finals) != 1 or not sections or len({(s["size"], len(s["rounds"])) for s in sections}) != 1:
         return None  # unexpected layout (e.g. a league); better no draw than a wrong one
     # Some pages (Players Championship Finals) repeat the finals' first rounds as the last rounds of every
