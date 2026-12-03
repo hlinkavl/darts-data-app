@@ -152,7 +152,7 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-OOM_PICK_HELP = "🧠 PI = our model · 🏅 OoM = Order of Merit ranking"
+OOM_PICK_HELP = "🧠 PI = Performance Index, our model · 🏅 OoM = Order of Merit ranking"
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
 
