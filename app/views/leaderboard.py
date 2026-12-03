@@ -10,10 +10,11 @@ import data
 import ui
 
 TOP_ROWS = 25  # rows before "Show all"
-# Grid columns: rank, player, second rank, PI, change, Effective Average, average, form (the last three and the
-# second rank only on a desktop; on a phone the second rank and the form go under the name).
-COLS = "32px minmax(150px,1.6fr) 52px minmax(90px,1fr) 64px 64px 64px 60px"
-COLS_PHONE = "26px minmax(0,1fr) 72px 50px"
+# Grid columns: rank, player (the other ranking under the name), PI with its bar, the monthly change, the average.
+# On a phone: rank, player (the other ranking and the average under the name), PI (the change under it).
+COLS = "34px minmax(170px,1.6fr) minmax(120px,1fr) 70px 76px"
+COLS_PHONE = "24px minmax(0,1fr) 92px"
+CHANGE_DAYS = 28  # the change column compares with the latest snapshot at least this old (about a month)
 # Ranking choice -> (first column = sort key, second column shown next to the name)
 ORDERS = {"PDC Order of Merit": ("oom", "rank"), "Performance Index": ("rank", "oom")}
 FORMATS = {"Typical match (first to 6 legs)": (6, "legs")} | {f"First to {n} legs": (n, "legs") for n in (3, 4, 5, 7, 8, 10, 11, 16, 18)} \
@@ -30,35 +31,50 @@ def _rank(v) -> str:
 
 
 def _board_html(board: pd.DataFrame, first: str, second: str, mark, photos: dict) -> str:
-    """The leaderboard as ranked-list rows (ui.ranked_list)."""
+    """The leaderboard as ranked-list rows (ui.ranked_list): rank, player, PI with its bar, the change in the last
+    month and the average over the last 20 major matches. On a phone the change goes under the PI and the average
+    under the name."""
     other = "PI #" if second == "rank" else "OoM #"
+    muted = f"color:{ui.TEXT_2};font-size:12px;font-weight:400"
 
-    def change(v) -> str:
+    def change(v, phone: bool = False) -> str:
         if v is None or pd.isna(v) or abs(v) < 0.005:
-            return "<div class='num dim'>–</div>"
-        return f"<div class='num {'up' if v > 0 else 'down'}'>{'▲' if v > 0 else '▼'}{abs(v):.2f}</div>"
+            return f"<span class='dim'>{'' if phone else '–'}</span>"
+        return f"<span class='{'up' if v > 0 else 'down'}'>{'▲' if v > 0 else '▼'}&nbsp;{abs(v):.2f}</span>"
 
-    head = (f"<div class='row head'><div class='rk'>#</div><div>Player</div><div class='num w'>{other}</div>"
-            f"<div class='num'>PI</div><div class='num'>±</div>"
-            f"<div class='num w'>Eff. avg</div>"
-            f"<div class='num w'>Avg L20</div>"
-            f"<div class='num w'>Form</div></div>")
+    head = ("<div class='row head'><div class='rk'>#</div><div>Player</div><div class='num'>PI</div>"
+            "<div class='num w'>±&nbsp;month</div><div class='num w'>Avg&nbsp;L20</div></div>")
     rows = []
     for r in board.itertuples():
         name = escape(r.player_name, quote=True)
-        sub = f"{other}{_rank(getattr(r, second))} · form {ui.signed(r.recent_form)}"
+        sub = (f"{other}{_rank(getattr(r, second))}"
+               f"<span class='ph'> · avg {ui.num(r.avg_major, 1)}</span>")
         rows.append(
             f"<div class='row{' hl' if r.player_name == mark else ''}' data-open='{name}'>"
             f"<div class='rk'>{_rank(getattr(r, first))}</div>"
-            f"<div class='pl'>{ui.avatar(photos.get(r.player_key), 28, name=r.player_name)}"
-            f"<div class='nm'><div class='n'>{name}</div><div class='sub'>{sub}</div></div></div>"
-            f"<div class='num w dim'>{_rank(getattr(r, second))}</div>"
-            f"<div class='pi'><div class='v'>{ui.num(r.pi, 2)}</div>{ui.bar(r.pi / 10)}</div>"
-            f"{change(r.change)}"
-            f"<div class='num w'>{ui.num(r.effective_average)}</div>"
-            f"<div class='num w'>{ui.num(r.avg_major, 2)}</div>"
-            f"<div class='num w'>{ui.signed(r.recent_form)}</div></div>")
-    return f"<div class='rl' style='--cols:{COLS};--cols-phone:{COLS_PHONE}'>{head}{''.join(rows)}</div>"
+            f"<div class='pl'>{ui.avatar(photos.get(r.player_key), 32, name=r.player_name)}"
+            f"<div class='nm'><div class='n'>{name}</div><div style='{muted}'>{sub}</div></div></div>"
+            f"<div class='pi'><div class='v'>{ui.num(r.pi, 2)}"
+            f"<span class='ph' style='{muted};margin-left:6px'>{change(r.change, phone=True)}</span></div>"
+            f"{ui.bar(r.pi / 10)}</div>"
+            f"<div class='num w'>{change(r.change)}</div>"
+            f"<div class='num w'>{ui.num(r.avg_major, 1)}</div></div>")
+    return (f"<div class='rl' style='--cols:{COLS};--cols-phone:{COLS_PHONE};--rh:46px'>{head}{''.join(rows)}</div>")
+
+
+def _legend(since) -> str:
+    """What the columns mean, in plain text (no hover help): one small card, three items side by side (stacked on a
+    phone)."""
+    items = [("PI", "Performance Index, our model: 10 × the chance to beat an average top-32 player in a typical "
+                    "match. 5.0 = an average top-32 player; the bar shows it on the 0–10 scale."),
+             ("± month", f"How much the PI moved since {since:%-d %b}: ▲ up, ▼ down. It is not the form at a "
+                         "tournament."),
+             ("Avg L20", "The 3-dart average in the player's last 20 major matches (on a phone under the name).")]
+    cells = "".join(f"<div><b style='color:{ui.TEXT}'>{t}</b><div style='color:{ui.TEXT_2};margin-top:2px'>{d}</div></div>"
+                    for t, d in items)
+    return (f"<div class='lb-legend' style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;"
+            f"border:1px solid {ui.GRID};border-radius:10px;padding:10px 14px;margin:6px 0 4px;font-size:0.82em;"
+            f"line-height:1.45'>{cells}</div>")
 
 
 def _h2h_card(ra: pd.Series, rb: pd.Series, p: float, fmt: str, photos: dict, oom) -> str:
@@ -86,8 +102,12 @@ def render() -> None:
         st.warning("No Performance Index yet.")
         return
     hist = data.table("performance_index")
+    # The change column: against the latest snapshot at least CHANGE_DAYS older than the current one (the monthly
+    # snapshot of the 1st would otherwise be only days old early in a month).
     snapshots = sorted(pd.to_datetime(hist["as_of_date"]).unique())
-    prev = hist[pd.to_datetime(hist["as_of_date"]) == snapshots[-2]] if len(snapshots) > 1 else pd.DataFrame(columns=["player_key", "pi"])
+    older = [d for d in snapshots if d <= snapshots[-1] - pd.Timedelta(days=CHANGE_DAYS)] if snapshots else []
+    since = older[-1] if older else (snapshots[0] if snapshots else pd.Timestamp.now())
+    prev = hist[pd.to_datetime(hist["as_of_date"]) == since] if older else pd.DataFrame(columns=["player_key", "pi"])
     board = pi.merge(prev[["player_key", "pi"]].rename(columns={"pi": "pi_prev"}), on="player_key", how="left")
     board["change"] = board["pi"] - board["pi_prev"]
     official = data.players()[["player_key", "prize_money_rank"]].drop_duplicates("player_key")
@@ -115,9 +135,8 @@ def render() -> None:
         _open_profile(opened)
     if not pick:
         ui.show_all_button("lb_all", "lb_list", len(board), TOP_ROWS)
-    st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else "")
-               + " ± = PI change since last month. On a wider screen also: Eff. avg = the whole strength as one 3-dart "
-               "average; Avg L20 = average over the last 20 major matches; Form = last 3 major matches minus the last 20.")
+    st.markdown(_legend(since), unsafe_allow_html=True)
+    st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
     top = pi.sort_values("rank")["pi"].tolist()
     if len(top) >= 20:
         st.caption(f"A gap in PI is a head-to-head chance: #1 vs #2 ({top[0]:.2f} vs {top[1]:.2f}) is "

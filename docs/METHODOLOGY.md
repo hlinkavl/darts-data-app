@@ -60,7 +60,7 @@ PI. In a player's first match of a tournament it is 0, and it counts more with e
 - **+1.9 points of form** are worth about 1.6 points of 3-dart average (0.86 each), so for the next round Littler plays
   like a player with a PI of 8.45 instead of 8.18. The PI itself stays 8.18 plus the small change of the usual level.
 
-**Form (L3 major matches)** in the leaderboard and the head-to-head is the average in the last 3 major matches
+**Form (L3 major matches)** in the head-to-head is the average in the last 3 major matches
 minus the last 20. It is context only, not an input: three matches are a small sample, and it added nothing to the
 predictions next to the 20-match average (it was in the model until 1 Dec 2026).
 
