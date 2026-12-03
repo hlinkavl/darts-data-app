@@ -152,7 +152,7 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-OOM_PICK_HELP = ("🎯 PI = the model's favourite (the higher pre-match chance); 🏅 OoM = the higher-ranked player in the "
+OOM_PICK_HELP = ("🧠 PI = the model's favourite (the higher pre-match chance); 🏅 OoM = the higher-ranked player in the "
                  "Order of Merit.")
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
@@ -161,7 +161,7 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
     """Model vs Order of Merit: a title with the number of matches, then per side an emoji label, a bar of the share of its favourites that
     won, and the number; the leader's bar in full colour and its number bold green, the other muted."""
     rows = ""
-    for emoji, name, colour, hits, other in (("🎯", "PI", MODEL_COLOR, model, oom), ("🏅", "OoM", OOM_COLOR, oom, model)):
+    for emoji, name, colour, hits, other in (("🧠", "PI", MODEL_COLOR, model, oom), ("🏅", "OoM", OOM_COLOR, oom, model)):
         won = hits > other
         share = hits / n
         rows += (f"<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) auto;gap:8px;align-items:center;"
@@ -190,7 +190,7 @@ def _overall_line(events: int, n: int, model: float, oom: float) -> str:
     return (f"<div style='display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:{ui.TEXT_2};font-size:0.78em'>"
             f"<span style='white-space:nowrap'>{events} past majors · {n}&nbsp;matches</span>"
             f"<span style='display:flex;gap:10px;align-items:center;margin-left:auto'>"
-            + side("🎯", "PI", model, model >= oom) + side("🏅", "OoM", oom, oom > model)
+            + side("🧠", "PI", model, model >= oom) + side("🏅", "OoM", oom, oom > model)
             + f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
             f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></span></div>")
 
