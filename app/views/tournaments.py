@@ -152,50 +152,47 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-OOM_PICK_HELP = "Favourite: the higher pre-match chance (model) or the higher-ranked player (Order of Merit)."
+OOM_PICK_HELP = ("🎯 PI = the model's favourite (the higher pre-match chance); 🏅 OoM = the higher-ranked player in the "
+                 "Order of Merit.")
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
 
-def _side_badge(text: str, colour: str) -> str:
-    """A round badge in the place of a player's photo, ringed in the side's colour."""
-    return (f"<span style='width:26px;height:26px;border-radius:50%;border:2px solid {colour};flex:none;display:inline-flex;"
-            f"align-items:center;justify-content:center;background:{ui.GRID};color:{ui.TEXT};font-size:9px;"
-            f"font-weight:700;box-sizing:border-box'>{text}</span>")
-
-
 def _pick_card(title: str, n: int, model: float, oom: float) -> str:
-    """Model vs Order of Merit as a match card: one row per side with the share of its favourites that won, the
-    winner in bold with its number green (as the winner of a match)."""
+    """Model vs Order of Merit: a title with the number of matches, then per side an emoji label, a bar of the share of its favourites that
+    won, and the number; the leader's bar in full colour and its number bold green, the other muted."""
     rows = ""
-    for badge, name, colour, hits, other in (("PI", "Model", MODEL_COLOR, model, oom),
-                                              ("OoM", "Order of Merit", OOM_COLOR, oom, model)):
+    for emoji, name, colour, hits, other in (("🎯", "PI", MODEL_COLOR, model, oom), ("🏅", "OoM", OOM_COLOR, oom, model)):
         won = hits > other
-        rows += (f"<div class='mc-row' style='color:{ui.TEXT if won else ui.TEXT_2};font-weight:{700 if won else 400}'>"
-                 f"{_side_badge(badge, colour)}<span class='mc-name'>{name}</span>"
-                 f"<span style='color:{ui.WIN if won else ui.TEXT_2};font-weight:700;font-variant-numeric:tabular-nums'>"
-                 f"{100 * hits / n:.1f}&nbsp;%</span></div>")
-    return (f"<div style='border:1px solid {ui.GRID};border-radius:10px;padding:8px 10px;background:#20201f'>"
-            f"<div style='display:flex;justify-content:space-between;gap:6px;color:{ui.TEXT_2};font-size:0.78em;"
+        share = hits / n
+        rows += (f"<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) auto;gap:8px;align-items:center;"
+                 f"padding:4px 0'>"
+                 f"<span style='white-space:nowrap;color:{ui.TEXT if won else ui.TEXT_2};font-weight:{700 if won else 400}'>"
+                 f"{emoji} {name}</span>"
+                 f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
+                 f"<div style='width:{100 * share:.1f}%;height:100%;border-radius:4px;background:{colour};"
+                 f"opacity:{1 if won else 0.45}'></div></div>"
+                 f"<span style='color:{ui.WIN if won else ui.TEXT_2};font-weight:700;font-variant-numeric:tabular-nums;"
+                 f"white-space:nowrap'>{100 * share:.1f}&nbsp;%</span></div>")
+    return (f"<div style='display:flex;justify-content:space-between;gap:6px;color:{ui.TEXT_2};font-size:0.78em;"
             f"margin-bottom:2px;white-space:nowrap'><span>{title}</span><span>{n}&nbsp;matches</span></div>"
-            f"{rows}</div>")
+            f"<div style='font-size:0.9em'>{rows}</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
-    """Whose pre-match favourites won more often: this event (once matches are played) and all backtested majors,
-    each as a small match card, side by side on a desktop; one line says what a favourite is."""
-    cards = []
+    """Whose pre-match favourites won more often: this event (once matches are played), then below a line all the
+    past majors; one line says what each favourite is."""
+    parts = []
     if picks and picks[2] is not None:
         n, model, oom = picks
-        cards.append(_pick_card("This event", n, model, oom))
+        parts.append(_pick_card("This event", n, model, oom))
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
-        cards.append(_pick_card(f"{events} past majors", an, am, ao))
-    if not cards:
+        parts.append(_pick_card(f"{events} past majors", an, am, ao))
+    if not parts:
         return ""
-    grid = "mc-grid-2" if len(cards) == 2 else ""
+    body = f"<div style='border-top:1px solid {ui.GRID};margin:10px 0 8px'></div>".join(parts)
     return (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Whose favourite won more often</div>"
-            f"<div class='{grid}' style='margin-bottom:6px'>{''.join(cards)}</div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.72em'>{OOM_PICK_HELP}</div>")
+            f"{body}<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:8px'>{OOM_PICK_HELP}</div>")
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
@@ -733,7 +730,8 @@ def render() -> None:
             card, side = st.columns(2, gap="large")
             with card:
                 _header(ev, pr, draw, cal)
-            with side:
+            # The tournament card is taller once it also compares this event's picks: the side cards follow (ui.CSS).
+            with side, st.container(key="side_tall" if ev["mode"] != "pre-tournament" else "side_short"):
                 if ev["mode"] == "backtest":
                     _beat_the_odds(pr, draw, photos)
                 else:

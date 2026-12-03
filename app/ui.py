@@ -218,7 +218,8 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
 .sec-div {{border:none;border-top:1px solid {GRID};margin:1.1rem 0 0.2rem}}
 @media (min-width: 641px) {{ .sec-div {{margin:2rem 0 0.6rem}} }}
 .pc-card {{padding:7px 10px;margin:6px 0}}
-@media (min-width: 641px) {{ .pc-card {{padding:15px 12px;margin:9px 0}} .pc-card:first-child {{margin-top:0}} }}
+@media (min-width: 641px) {{ .pc-card {{padding:15px 12px;margin:9px 0}} .pc-card:first-child {{margin-top:0}}
+  .st-key-side_tall .pc-card {{padding:25px 12px}} .st-key-side_short .pc-card {{padding:12px 12px}} }}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
 .mc-grid-2 {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}}
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}
