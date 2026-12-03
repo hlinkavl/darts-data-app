@@ -173,26 +173,44 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
                  f"opacity:{1 if won else 0.45}'></div></div>"
                  f"<span style='color:{ui.WIN if won else ui.TEXT_2};font-weight:700;font-variant-numeric:tabular-nums;"
                  f"white-space:nowrap'>{100 * share:.1f}&nbsp;%</span></div>")
-    return (f"<div style='display:flex;justify-content:space-between;gap:6px;color:{ui.TEXT_2};font-size:0.78em;"
-            f"margin-bottom:2px;white-space:nowrap'><span>{title}</span><span>{n}&nbsp;matches</span></div>"
+    return (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:2px;"
+            f"white-space:nowrap'><b style='color:{ui.TEXT};font-size:0.9em'>{title}</b>"
+            f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{n}&nbsp;matches</span></div>"
             f"<div style='font-size:0.9em'>{rows}</div>")
 
 
+def _overall_line(events: int, n: int, model: float, oom: float) -> str:
+    """The past majors as one small muted line: secondary to this event, the leader in bold with its lead."""
+    lead = 100 * (model - oom) / n
+    who, colour = ("PI", MODEL_COLOR) if lead >= 0 else ("OoM", OOM_COLOR)
+
+    def side(emoji: str, name: str, v: float, best: bool) -> str:
+        return (f"<span style='white-space:nowrap;color:{ui.TEXT if best else ui.TEXT_2};font-weight:{700 if best else 400}'>"
+                f"{emoji} {name} {100 * v / n:.1f}&nbsp;%</span>")
+    return (f"<div style='display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:{ui.TEXT_2};font-size:0.78em'>"
+            f"<span style='white-space:nowrap'>{events} past majors · {n}&nbsp;matches</span>"
+            f"<span style='display:flex;gap:10px;align-items:center;margin-left:auto'>"
+            + side("🎯", "PI", model, model >= oom) + side("🏅", "OoM", oom, oom > model)
+            + f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
+            f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></span></div>")
+
+
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
-    """Whose pre-match favourites won more often: this event (once matches are played), then below a line all the
-    past majors; one line says what each favourite is."""
-    parts = []
-    if picks and picks[2] is not None:
+    """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
+    information, then below a line the past majors as one small line; one line says what each favourite is."""
+    html = f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Whose favourite won more often</div>"
+    has_event = bool(picks and picks[2] is not None)
+    if has_event:
         n, model, oom = picks
-        parts.append(_pick_card("This event", n, model, oom))
+        html += _pick_card("This event", n, model, oom)
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
-        parts.append(_pick_card(f"{events} past majors", an, am, ao))
-    if not parts:
+        if has_event:
+            html += f"<div style='border-top:1px solid {ui.GRID};margin:8px 0 7px'></div>"
+        html += _overall_line(events, an, am, ao)
+    elif not has_event:
         return ""
-    body = f"<div style='border-top:1px solid {ui.GRID};margin:10px 0 8px'></div>".join(parts)
-    return (f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Whose favourite won more often</div>"
-            f"{body}<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:8px'>{OOM_PICK_HELP}</div>")
+    return html + f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:8px'>{OOM_PICK_HELP}</div>"
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
@@ -731,7 +749,7 @@ def render() -> None:
             with card:
                 _header(ev, pr, draw, cal)
             # The tournament card is taller once it also compares this event's picks: the side cards follow (ui.CSS).
-            with side, st.container(key="side_tall" if ev["mode"] != "pre-tournament" else "side_short"):
+            with side, st.container(key="side_short" if ev["mode"] == "pre-tournament" else "side_full"):
                 if ev["mode"] == "backtest":
                     _beat_the_odds(pr, draw, photos)
                 else:
