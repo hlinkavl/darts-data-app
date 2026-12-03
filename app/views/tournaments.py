@@ -152,25 +152,27 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
-OOM_PICK_HELP = ("🧠 PI = the model's favourite (the higher pre-match chance); 🏅 OoM = the higher-ranked player in the "
-                 "Order of Merit.")
+OOM_PICK_HELP = "🧠 PI = our model · 🏅 OoM = Order of Merit ranking"
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
 
 def _pick_card(title: str, n: int, model: float, oom: float) -> str:
-    """Model vs Order of Merit: a title with the number of matches, then per side an emoji label, a bar of the share of its favourites that
-    won, and the number; the leader's bar in full colour and its number bold green, the other muted."""
+    """Model vs Order of Merit: a title with the number of matches, then per side an emoji label, a bar of the share
+    of its favourites that won, the picks right of all matches (37/63) and the share; the leader's bar in full colour
+    and its share bold green, the other muted."""
     rows = ""
     for emoji, name, colour, hits, other in (("🧠", "PI", MODEL_COLOR, model, oom), ("🏅", "OoM", OOM_COLOR, oom, model)):
         won = hits > other
         share = hits / n
-        rows += (f"<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) auto;gap:8px;align-items:center;"
+        rows += (f"<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) auto auto;gap:8px;align-items:center;"
                  f"padding:4px 0'>"
                  f"<span style='white-space:nowrap;color:{ui.TEXT if won else ui.TEXT_2};font-weight:{700 if won else 400}'>"
                  f"{emoji} {name}</span>"
                  f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
                  f"<div style='width:{100 * share:.1f}%;height:100%;border-radius:4px;background:{colour};"
                  f"opacity:{1 if won else 0.45}'></div></div>"
+                 f"<span style='color:{ui.TEXT_2};font-size:0.85em;font-variant-numeric:tabular-nums;white-space:nowrap'>"
+                 f"{hits:g}/{n}</span>"
                  f"<span style='color:{ui.WIN if won else ui.TEXT_2};font-weight:700;font-variant-numeric:tabular-nums;"
                  f"white-space:nowrap'>{100 * share:.1f}&nbsp;%</span></div>")
     return (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:2px;"
