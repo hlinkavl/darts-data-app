@@ -62,19 +62,44 @@ def _board_html(board: pd.DataFrame, first: str, second: str, mark, photos: dict
     return (f"<div class='rl' style='--cols:{COLS};--cols-phone:{COLS_PHONE};--rh:46px'>{head}{''.join(rows)}</div>")
 
 
+LEGEND_CSS = f"""<style>
+.lb-legend {{border:1px solid {ui.SERIES[0]}55;border-left:3px solid {ui.SERIES[0]};border-radius:10px;
+            background:{ui.SERIES[0]}12;padding:11px 14px 12px;margin:8px 0 6px;font-size:0.84em;line-height:1.45}}
+.lb-legend .hd {{color:#8fbaf0;font-size:0.82em;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+                margin-bottom:8px}}
+.lb-legend .items {{display:grid;gap:10px 20px}}
+.lb-legend .desk {{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.lb-legend .phone {{display:none;grid-template-columns:1fr}}
+.lb-legend .smp {{display:inline-block;margin-bottom:3px;color:{ui.TEXT};font-weight:700;font-variant-numeric:tabular-nums}}
+.lb-legend .txt {{color:{ui.TEXT_2}}}
+@media (max-width: 640px) {{ .lb-legend .desk {{display:none}} .lb-legend .phone {{display:grid}} }}
+</style>"""
+
+
 def _legend(since) -> str:
-    """What the columns mean, in plain text (no hover help): one small card, three items side by side (stacked on a
-    phone)."""
-    items = [("PI", "Performance Index, our model: 10 × the chance to beat an average top-32 player in a typical "
-                    "match. 5.0 = an average top-32 player; the bar shows it on the 0–10 scale."),
-             ("± 3 months", f"How much the PI moved since {since:%-d %b} (3 months, as On the rise): ▲ up, ▼ down. "
-                              "It is not the form at a tournament."),
-             ("Avg L20", "The 3-dart average in the player's last 20 major matches (on a phone under the name).")]
-    cells = "".join(f"<div><b style='color:{ui.TEXT}'>{t}</b><div style='color:{ui.TEXT_2};margin-top:2px'>{d}</div></div>"
-                    for t, d in items)
-    return (f"<div class='lb-legend' style='display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 18px;"
-            f"border:1px solid {ui.GRID};border-radius:10px;padding:10px 14px;margin:6px 0 4px;font-size:0.82em;"
-            f"line-height:1.45'>{cells}</div>")
+    """What the columns mean, in plain text (no hover help): a tinted card with a blue accent; each item starts with a
+    sample as it looks in the table. A phone shows other columns than a desktop, so it gets its own items."""
+    up = f"<span style='color:{ui.POSITIVE}'>▲&nbsp;0.27</span>"
+    down = f"<span style='color:{ui.NEGATIVE}'>▼&nbsp;0.56</span>"
+    bar = (f"<span style='display:inline-block;vertical-align:middle;width:46px;height:5px;border-radius:3px;"
+           f"background:{ui.GRID};margin-left:6px'><span style='display:block;width:70%;height:100%;border-radius:3px;"
+           f"background:{ui.SERIES[0]}'></span></span>")
+    moved = (f"How much the PI moved in the last 3 months (since {since:%-d %b}), as in On the rise; not the form "
+             "at a tournament.")
+    pi = "Performance Index, our model: 10 × the chance to beat an average top-32 player. 5.0 = average top-32."
+    desk = [(f"PI 7.04{bar}", pi + " The bar is the 0–10 scale."),
+            (f"± 3 months&nbsp;&nbsp;{up} {down}", moved),
+            ("Avg L20&nbsp;&nbsp;98.8", "The 3-dart average in the player's last 20 major matches.")]
+    phone = [(f"7.04{bar}", pi),
+             (f"{up}&nbsp;&nbsp;{down}", "Next to the PI: " + moved[0].lower() + moved[1:]),
+             ("PI #2 · avg 98.8", "Under the name: the other ranking and the 3-dart average in the last 20 major "
+                                  "matches.")]
+
+    def items(rows: list, cls: str) -> str:
+        return f"<div class='items {cls}'>" + "".join(
+            f"<div><span class='smp'>{t}</span><div class='txt'>{d}</div></div>" for t, d in rows) + "</div>"
+    return (LEGEND_CSS + "<div class='lb-legend'><div class='hd'>How to read the table</div>"
+            + items(desk, "desk") + items(phone, "phone") + "</div>")
 
 
 def _h2h_card(ra: pd.Series, rb: pd.Series, p: float, fmt: str, photos: dict, oom) -> str:
