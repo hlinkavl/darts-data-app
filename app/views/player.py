@@ -197,7 +197,7 @@ def _how_to_read(row: pd.Series, coef: pd.DataFrame, base: float) -> str:
                  + ", ".join(escape(ui.predictor_name(p)) for p in tested) + ".</div>")
     html += (f"<div class='hr-note'><b style='color:{ui.TEXT}'>PI</b> = 10 × the chance to beat an average top-32 "
              "player in a typical match (first to 6 legs).</div>")
-    return html
+    return f"<div style='padding-bottom:12px'>{html}</div>"  # the last note clear of the expander's bottom edge
 
 
 def _last_matches(row: pd.Series, info_all: pd.DataFrame) -> None:
