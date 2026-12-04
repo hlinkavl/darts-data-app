@@ -216,6 +216,15 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
 .vs-side {{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}}
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}
+/* Tabs (Tournament Overview, Rankings): bigger, bolder labels, a clear red underline on the open tab, a visible
+   baseline and room before the tab's content. */
+[data-testid="stTabs"] [role="tablist"] {{gap:28px}}
+[data-testid="stTabs"] [role="tablist"]::after {{background:{GRID} !important;height:1px !important}}
+[data-testid="stTab"] {{height:46px !important;padding:0 2px !important}}
+[data-testid="stTab"] p {{font-size:1.05rem !important;font-weight:600 !important;color:{TEXT_2}}}
+[data-testid="stTab"][data-selected="true"] p, [data-testid="stTab"]:hover p {{color:{TEXT}}}
+[data-testid="stTabs"] .react-aria-SelectionIndicator {{height:3px !important;border-radius:3px 3px 0 0;z-index:1}}
+[data-testid="stTabs"] [role="tabpanel"] {{padding-top:1.5rem !important}}
 @media (max-width: 640px) {{
   .st-key-mobile_nav_row {{display:block;margin-bottom:-0.4rem}}
   [data-testid="stSidebarNav"] {{display:none !important}}

@@ -225,7 +225,7 @@ def render() -> None:
         st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
 
     with tab_h2h:
-        st.markdown(f"<div style='color:{ui.TEXT_2};margin:-8px 0 12px'>Pick <b style='color:{ui.TEXT}'>two players</b> "
+        st.markdown(f"<div style='color:{ui.TEXT_2};margin:0 0 14px'>Pick <b style='color:{ui.TEXT}'>two players</b> "
                     f"and a <b style='color:{ui.TEXT}'>format</b>: the gap in PI becomes a chance to win.</div>",
                     unsafe_allow_html=True)
         c1, c2, c3 = st.columns([3, 3, 3])
