@@ -102,81 +102,75 @@ def _legend(since) -> str:
             + items(desk, "desk") + items(phone, "phone") + "</div>")
 
 
-def _h2h_card(ra: pd.Series, rb: pd.Series, p: float, fmt: str, photos: dict, oom, stats: str = "") -> str:
+def _h2h_card(ra: pd.Series, rb: pd.Series, p: float, fmt: str, photos: dict, stats: str = "") -> str:
     """Both players with photos and their win chances in big type, a split bar between them, then the stats."""
     def side(r, chance, color, align):
         return (f"<div style='flex:1;text-align:{align};min-width:0'>"
-                f"{ui.avatar(photos.get(r['player_key']), 84, name=r['player_name'], ring=color)}"
-                f"<div style='font-weight:700;color:{ui.TEXT};margin-top:6px'>{escape(r['player_name'])}</div>"
-                f"<div style='color:{ui.TEXT_2};font-size:0.8em'>{oom(r)} Order of Merit · PI {ui.num(r['pi'], 2)}</div>"
-                f"<div style='font-size:2.8em;font-weight:800;color:{ui.TEXT};line-height:1.1;margin-top:6px'>{ui.pct(chance, 1)}</div>"
-                f"</div>")
-    return (f"<div style='border:1px solid {ui.GRID};border-radius:12px;padding:18px 20px;margin:6px 0 12px'>"
+                f"{ui.avatar(photos.get(r['player_key']), 72, name=r['player_name'], ring=color)}"
+                f"<div style='font-weight:600;color:{ui.TEXT};margin-top:8px;white-space:nowrap;overflow:hidden;"
+                f"text-overflow:ellipsis'>{escape(r['player_name'])}</div>"
+                f"<div style='font-size:2.4em;font-weight:700;color:{ui.TEXT};line-height:1.1;margin-top:2px;"
+                f"font-variant-numeric:tabular-nums'>{ui.pct(chance, 1)}</div></div>")
+    return (f"<div style='border:1px solid {ui.GRID};border-radius:14px;padding:20px 22px 14px;margin:6px 0 12px;max-width:680px'>"
             f"<div style='display:flex;align-items:flex-end;gap:16px'>{side(ra, p, ui.SERIES[0], 'left')}"
-            f"<div style='color:{ui.TEXT_2};padding-bottom:18px'>vs</div>{side(rb, 1 - p, ui.SERIES[1], 'right')}</div>"
-            f"<div style='display:flex;height:12px;border-radius:6px;overflow:hidden;gap:2px;margin-top:12px'>"
+            f"{side(rb, 1 - p, ui.SERIES[1], 'right')}</div>"
+            f"<div style='display:flex;height:8px;border-radius:4px;overflow:hidden;gap:3px;margin-top:12px'>"
             f"<div style='width:{100 * p:.1f}%;background:{ui.SERIES[0]}'></div><div style='flex:1;background:{ui.SERIES[1]}'></div></div>"
-            f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.85em;margin-top:8px'>Chance to win · {escape(fmt.lower())}</div>"
+            f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:8px'>Chance to win · {escape(fmt.lower())}</div>"
             f"{stats}</div>")
 
 
-# Head-to-head stats: name, what it counts, the value as text, and a 0-1 score for the bars (higher = better).
 def _log_rank_score(rank) -> float:
     """The Order of Merit on the model's log scale: #1 -> 1, #128 and below -> 0."""
     return max(0.0, 1 - math.log(max(float(rank), 1)) / math.log(128)) if rank is not None and pd.notna(rank) else 0.0
 
 
 H2H_CSS = f"""<style>
-.h2h {{border-top:1px solid {ui.GRID};margin-top:16px;padding-top:4px}}
-.h2h-row {{padding:10px 0 11px}}
-.h2h-row + .h2h-row {{border-top:1px solid {ui.GRID}55}}
-.h2h-top {{display:grid;grid-template-columns:5.5em minmax(0,1fr) 5.5em;align-items:end;gap:8px}}
-.h2h-top .v {{font-size:1.15em;font-weight:700;font-variant-numeric:tabular-nums;color:{ui.TEXT_2}}}
+.h2h {{border-top:1px solid {ui.GRID};margin-top:14px;padding-top:6px}}
+.h2h-row {{padding:9px 0 7px}}
+.h2h-top {{display:grid;grid-template-columns:5em minmax(0,1fr) 5em;align-items:baseline;gap:8px}}
+.h2h-top .v {{font-variant-numeric:tabular-nums;color:{ui.TEXT_2}}}
+.h2h-top .v.lead {{color:{ui.TEXT};font-weight:700}}
 .h2h-top .v.r {{text-align:right}}
-.h2h-top .k {{text-align:center;color:{ui.TEXT};font-weight:600;line-height:1.2}}
-.h2h-top .k small {{display:block;color:{ui.TEXT_2};font-weight:400;font-size:0.76em}}
-.h2h-bars {{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:7px}}
-.h2h-bars > div {{height:6px;border-radius:3px;background:{ui.GRID};display:flex}}
+.h2h-top .k {{text-align:center;color:{ui.TEXT_2};font-size:0.88em;white-space:nowrap}}
+.h2h-top .k i {{font-style:normal;opacity:0.6;margin-left:4px}}
+.h2h-bars {{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}}
+.h2h-bars > div {{height:4px;border-radius:2px;background:{ui.GRID}66;display:flex}}
 .h2h-bars > div:first-child {{justify-content:flex-end}}
-.h2h-bars span {{display:block;height:100%;border-radius:3px}}
+.h2h-bars span {{display:block;height:100%;border-radius:2px}}
 </style>"""
+H2H_TRAIL = "#5b5a55"  # the bar of the player behind in a stat: neutral, so only the leader carries a colour
 
 
 def _h2h_stats(ra: pd.Series, rb: pd.Series, oom) -> str:
-    """The two players stat by stat, as in a match-stats panel: the name in the middle (what it counts under it), the
-    values on the sides, the better one bold in the player's colour, and two bars growing from the middle on a fixed
-    scale per stat (the Order of Merit on the log scale the model uses)."""
+    """The two players stat by stat, as in a match-stats panel: the name in the middle, the values on the sides (the
+    better one bold) and two thin bars growing from the middle on a fixed scale per stat (the Order of Merit on the
+    log scale the model uses); only the leader's bar is in the player's colour."""
     def clamp(v, lo, hi) -> float:
         return 0.0 if v is None or pd.isna(v) else min(max((float(v) - lo) / (hi - lo), 0.0), 1.0)
 
-    runs_top = max(20.0, float(ra.get("major_runs_12m") or 0), float(rb.get("major_runs_12m") or 0))
+    runs_a, runs_b = float(ra.get("major_runs_12m") or 0), float(rb.get("major_runs_12m") or 0)
+    runs_top = max(20.0, runs_a, runs_b)
     rank_a, rank_b = oom(ra), oom(rb)
 
     def num_rank(txt: str):
         return float(txt.lstrip("#")) if txt.lstrip("#").isdigit() else None
-    stats = [("PI", "Performance Index, 0–10", ui.num(ra["pi"], 2), ui.num(rb["pi"], 2),
-              clamp(ra["pi"], 0, 10), clamp(rb["pi"], 0, 10)),
-             ("Effective Average", "the PI in average points", ui.num(ra["effective_average"]),
-              ui.num(rb["effective_average"]), clamp(ra["effective_average"], 80, 115),
-              clamp(rb["effective_average"], 80, 115)),
-             ("Order of Merit", "PDC ranking", rank_a, rank_b,
-              _log_rank_score(num_rank(rank_a)), _log_rank_score(num_rank(rank_b))),
-             ("3-dart average", "last 20 major matches", ui.num(ra["avg_major"]), ui.num(rb["avg_major"]),
+    stats = [("PI", ui.num(ra["pi"], 2), ui.num(rb["pi"], 2), clamp(ra["pi"], 0, 10), clamp(rb["pi"], 0, 10)),
+             ("Effective Average", ui.num(ra["effective_average"]), ui.num(rb["effective_average"]),
+              clamp(ra["effective_average"], 80, 115), clamp(rb["effective_average"], 80, 115)),
+             ("Order of Merit", rank_a, rank_b, _log_rank_score(num_rank(rank_a)), _log_rank_score(num_rank(rank_b))),
+             ("3-dart average<i>L20</i>", ui.num(ra["avg_major"]), ui.num(rb["avg_major"]),
               clamp(ra["avg_major"], 80, 110), clamp(rb["avg_major"], 80, 110)),
-             ("Major Run Points", "last 12 months", f"{float(ra.get('major_runs_12m') or 0):.0f}",
-              f"{float(rb.get('major_runs_12m') or 0):.0f}", clamp(ra.get("major_runs_12m"), 0, runs_top),
-              clamp(rb.get("major_runs_12m"), 0, runs_top))]
-    ca, cb = ui.SERIES[0], ui.SERIES[1]
+             ("Major Run Points<i>12 mo</i>", f"{runs_a:.0f}", f"{runs_b:.0f}",
+              clamp(runs_a, 0, runs_top), clamp(runs_b, 0, runs_top))]
     html = ""
-    for key, sub, va, vb, sa, sb in stats:
+    for key, va, vb, sa, sb in stats:
         lead_a, lead_b = sa > sb + 1e-9, sb > sa + 1e-9
-        style_a = f" style='color:{ca}'" if lead_a else ""
-        style_b = f" style='color:{cb}'" if lead_b else ""
-        html += (f"<div class='h2h-row'><div class='h2h-top'><div class='v'{style_a}>{escape(va)}</div>"
-                 f"<div class='k'>{key}<small>{sub}</small></div><div class='v r'{style_b}>{escape(vb)}</div></div>"
-                 f"<div class='h2h-bars'><div><span style='width:{100 * sa:.1f}%;background:{ca};"
-                 f"opacity:{1 if lead_a else 0.45}'></span></div><div><span style='width:{100 * sb:.1f}%;"
-                 f"background:{cb};opacity:{1 if lead_b else 0.45}'></span></div></div></div>")
+        bar_a, bar_b = (ui.SERIES[0] if lead_a else H2H_TRAIL), (ui.SERIES[1] if lead_b else H2H_TRAIL)
+        html += (f"<div class='h2h-row'><div class='h2h-top'><div class='v{' lead' if lead_a else ''}'>{escape(va)}</div>"
+                 f"<div class='k'>{key}</div><div class='v r{' lead' if lead_b else ''}'>{escape(vb)}</div></div>"
+                 f"<div class='h2h-bars'><div><span style='width:{100 * sa:.1f}%;background:{bar_a}'></span></div>"
+                 f"<div><span style='width:{100 * sb:.1f}%;background:{bar_b}'></span></div></div></div>")
     return H2H_CSS + f"<div class='h2h'>{html}</div>"
 
 
@@ -222,7 +216,9 @@ def render() -> None:
     st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
 
     st.subheader("Head to head")
-    st.caption("Pick two players and a format: the gap in PI becomes a chance to win.")
+    st.markdown(f"<div style='color:{ui.TEXT_2};margin:-8px 0 12px'>Pick <b style='color:{ui.TEXT}'>two players</b> "
+                f"and a <b style='color:{ui.TEXT}'>format</b>: the gap in PI becomes a chance to win.</div>",
+                unsafe_allow_html=True)
     c1, c2, c3 = st.columns([3, 3, 3])
     a = c1.selectbox("Player A", names, index=0, key="h2h_a")
     b = c2.selectbox("Player B", names, index=min(1, len(names) - 1), key="h2h_b")
@@ -238,5 +234,5 @@ def render() -> None:
     p = ui.match_probability(ui.head_to_head(ra["pi"], rb["pi"]), first_to, unit)
     photos = dict(zip(data.players()["player_key"], data.players()["image_file"]))
     stats = _h2h_stats(ra, rb, _oom)
-    st.markdown(_h2h_card(ra, rb, p, fmt, photos, _oom, stats), unsafe_allow_html=True)
+    st.markdown(_h2h_card(ra, rb, p, fmt, photos, stats), unsafe_allow_html=True)
     st.caption("Longer formats favour the stronger player: luck evens out over more legs.")
