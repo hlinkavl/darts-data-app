@@ -373,22 +373,20 @@ def _chance_lists(preds: pd.DataFrame, mode: str, photos: dict, event_key: str) 
 
 
 def _momentum(as_of) -> pd.DataFrame:
-    """PI change over the 3 months before `as_of` and current form, from the monthly PI snapshots (each computed
-    only from earlier matches, so backtests do not look ahead)."""
+    """PI change over the 3 months before `as_of`, from the monthly PI snapshots (each computed only from earlier
+    matches, so backtests do not look ahead)."""
     hist = data.table("performance_index")
     if hist.empty:
-        return pd.DataFrame(columns=["player_key", "pi_change", "form"])
+        return pd.DataFrame(columns=["player_key", "pi_change"])
     when = pd.to_datetime(hist["as_of_date"])
     now_d = when[when <= pd.Timestamp(as_of)].max()
     then_d = when[when <= now_d - pd.DateOffset(months=RISING_MONTHS)].max() if pd.notna(now_d) else pd.NaT
     if pd.isna(now_d) or pd.isna(then_d):
-        return pd.DataFrame(columns=["player_key", "pi_change", "form"])
-    # the model's form input: recent form (L3) since 22 Nov 2026, before that the L6 form on majors
-    form = next(c for c in ("form_major_l3", "form_major", "form") if c in hist.columns)
-    now = hist[when == now_d][["player_key", "pi", form]].rename(columns={form: "form"})
+        return pd.DataFrame(columns=["player_key", "pi_change"])
+    now = hist[when == now_d][["player_key", "pi"]]
     then = hist[when == then_d][["player_key", "pi"]].rename(columns={"pi": "pi_then"})
     m = now.merge(then, on="player_key")
-    return m.assign(pi_change=m["pi"] - m["pi_then"])[["player_key", "pi_change", "form"]]
+    return m.assign(pi_change=m["pi"] - m["pi_then"])[["player_key", "pi_change"]]
 
 
 def _short_round(name: str) -> str:
@@ -429,22 +427,20 @@ def _player_card(photos: dict, name: str, tag: str, main: str, main_color: str, 
 
 
 def _on_the_rise(preds: pd.DataFrame, draw: pd.DataFrame, mode: str, photos: dict) -> None:
-    """Upcoming and live events: the biggest PI gain over the 3 months before the event, with positive form."""
+    """Upcoming and live events: the biggest PI gains over the 3 months before the event."""
     st.subheader("On the rise")
     winners = preds[preds["round_name"] == "Winner"].dropna(subset=["player_key"])
     cand = winners.merge(_momentum(preds["as_of"].iloc[0]), on="player_key")
-    rising = cand[(cand["pi_change"] > 0) & (cand["form"] > 0)].nlargest(3, "pi_change")
-    if len(rising) < 3:
-        rising = pd.concat([rising, cand.drop(rising.index).nlargest(3 - len(rising), "pi_change")])
+    rising = cand.nlargest(3, "pi_change")
     if rising.empty:
         st.caption("Not enough PI history for the players in this draw.")
         return
     cards = "".join(_player_card(photos, r.player_name, _result(r.player_name, draw, mode, r.seed),
                                  f"{'▲' if r.pi_change >= 0 else '▼'} {r.pi_change:+.2f} PI in {RISING_MONTHS} months",
                                  ui.WIN if r.pi_change >= 0 else ui.LOSS,
-                                 f"Form {r.form:+.2f} · title chance {ui.pct(r.p_reach, 1)}") for r in rising.itertuples())
+                                 f"title chance {ui.pct(r.p_reach, 1)}") for r in rising.itertuples())
     st.markdown(cards, unsafe_allow_html=True)
-    st.caption(f"The biggest PI gains over the {RISING_MONTHS} months before the event, with positive form.")
+    st.caption(f"The biggest PI gains over the {RISING_MONTHS} months before the event.")
 
 
 def _beat_the_odds(preds: pd.DataFrame, draw: pd.DataFrame, photos: dict) -> None:
