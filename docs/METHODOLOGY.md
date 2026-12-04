@@ -68,7 +68,7 @@ The World Grand Prix is left out of the averages (it is double-in, which lowers 
 5 major matches to get a PI, so about 110 of the 150 tracked players have one.
 
 **Effective Average** puts the whole strength into one familiar number: the average top-32 player's 3-dart average
-plus each input's advantage converted into average points. The PI breakdown in a player's profile shows these rows.
+plus each input's advantage converted into average points. The PI breakdown in a player's profile shows these steps as a waterfall.
 
 ### What the model learns from
 

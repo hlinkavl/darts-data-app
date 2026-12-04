@@ -107,14 +107,16 @@ def _header(name: str, row: pd.Series, info: pd.Series) -> None:
 
 
 def _breakdown(row: pd.Series) -> None:
-    """The player next to an average top-32 player in each PI input; the gap in 3-dart-average points. The last
-    row adds them up: Effective Average vs the top-32 average. How gaps are converted is on the Methodology page."""
+    """A waterfall from an average top-32 player to the player's Effective Average: each PI input adds or takes away
+    3-dart-average points (the player's value vs the top-32 average under its name). How gaps are converted is on the
+    Methodology page."""
     coef = data.versioned("pi_coefficients").set_index("predictor")
     average = next((p for p in AVERAGE_INPUTS if p in coef.index), None)
     per_point = coef["beta_per_unit"].get(average) if average else None
     rows = []
     for p in [p for p in INPUTS if p in coef.index]:
         label, fmt, _ = INPUTS[p]
+        fmt = (lambda v: f"{v:.1f}") if p in AVERAGE_INPUTS else fmt  # as the top-32 average (one decimal)
         value, ref, contrib = row.get(p), row.get(f"ref_{p}"), row.get(f"contrib_{p}")
         if value is None or pd.isna(value) or not per_point or pd.isna(contrib):
             continue
@@ -132,27 +134,67 @@ def _breakdown(row: pd.Series) -> None:
         rows.append(("Effective Average", ui.num(row["effective_average"]), ui.num(base), total, True))
 
     st.subheader("PI breakdown")
-    grid = "display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr;gap:8px;align-items:center;padding:9px 4px"
-    head = "".join(f"<div style='text-align:{a}'>{t}</div>" for t, a in
-                   (("", "left"), ("Player", "right"), ("Top-32 average", "right"), ("Gap", "right")))
-    html = f"<div style='{grid};color:{ui.TEXT_2};font-size:0.8em;border-bottom:1px solid {ui.GRID}'>{head}</div>"
-    for label, value, ref_txt, pts, total in rows:
-        # The total row is the result of all the rows above: set apart as a highlighted band.
-        line = (f"background:#262624;border:1px solid {ui.GRID};border-radius:8px;margin-top:8px;padding:12px 4px"
-                if total else f"border-bottom:1px solid {ui.GRID}")
-        gap = f"{'▲' if pts >= 0 else '▼'} {pts:+.1f}"
-        html += (f"<div style='{grid};{line}'>"
-                 f"<div style='color:{ui.TEXT};font-weight:{700 if total else 400};"
-                 f"padding-left:{8 if total else 0}px'>{'= ' if total else ''}{label}</div>"
-                 f"<div style='text-align:right;color:{TOTAL_COLOR if total else ui.TEXT};font-weight:700;font-size:1.1em'>"
-                 f"{value}</div>"
-                 f"<div style='text-align:right;color:{ui.TEXT};font-weight:700'>{ref_txt}</div>"
-                 f"<div style='text-align:right;color:{ui.WIN if pts >= 0 else ui.LOSS};font-weight:700'>{gap}</div></div>")
-    st.markdown(f"<div style='max-width:760px;padding-bottom:20px'>{html}</div>", unsafe_allow_html=True)
+    if rows and base is not None and pd.notna(base):
+        st.markdown(_waterfall(rows, round(base, 1), str(row.get("player_name") or "the player")), unsafe_allow_html=True)
     if base is not None and pd.notna(base):
         with st.container(key="howto"):  # as wide as the table (ui.CSS)
             with st.expander("How to read the breakdown", expanded=False):
                 st.markdown(_how_to_read(row, coef, base), unsafe_allow_html=True)
+
+
+WATERFALL_CSS = f"""<style>
+.wf {{max-width:760px;padding-bottom:18px}}
+.wf-cap {{color:{ui.TEXT_2};font-size:0.86em;margin:-4px 0 10px}}
+.wf-row {{display:grid;grid-template-columns:minmax(0,1.25fr) 4.2em minmax(0,2fr);gap:12px;align-items:center;
+         padding:8px 0}}
+.wf-row .lab {{color:{ui.TEXT};line-height:1.25}}
+.wf-row .lab small {{display:block;color:{ui.TEXT_2};font-size:0.8em;margin-top:2px}}
+.wf-row .val {{text-align:right;font-weight:700;color:{ui.TEXT};font-variant-numeric:tabular-nums}}
+.wf-track {{position:relative;height:18px}}
+.wf-bar {{position:absolute;top:2px;height:14px;border-radius:3px}}
+.wf-ref {{position:absolute;top:-10px;bottom:-10px;border-left:1px dashed {ui.TEXT_2}66}}
+.wf-total {{border-top:1px solid {ui.GRID};margin-top:4px;padding-top:12px}}
+.wf-total .lab, .wf-total .val {{font-weight:700;font-size:1.08em}}
+@media (max-width: 640px) {{ .wf-row {{grid-template-columns:minmax(0,1.6fr) 3.2em minmax(0,1.1fr);gap:8px}}
+  .wf-row .lab {{font-size:0.88em}} }}
+</style>"""
+
+
+def _waterfall(rows: list, base: float, name: str) -> str:
+    """Start at the top-32 average, one step per input (green adds, red takes away) and the Effective Average as the
+    last bar. The axis is cut a little below the smallest value, so the steps stay visible; the base and the total
+    fade in at the left edge to show the cut. A dashed line marks the top-32 average through all rows."""
+    steps, level = [], base
+    for label, value, ref_txt, gap, total in rows:
+        if not total:
+            steps.append((label, value, ref_txt, gap, level, level + gap))
+            level = round(level + gap, 1)
+    total = rows[-1]
+    points = [base, level] + [s[5] for s in steps]
+    span = max(max(points) - min(points), 4.0)
+    lo, hi = min(points) - 0.35 * span, max(points) + 0.08 * span
+
+    def x(v: float) -> float:
+        return 100 * (v - lo) / (hi - lo)
+    ref = f"<div class='wf-ref' style='left:{x(base):.2f}%'></div>"
+
+    def from_edge(v: float, colour: str) -> str:
+        return (f"<div class='wf-bar' style='left:0;width:{x(v):.2f}%;"
+                f"background:linear-gradient(90deg,{colour}00,{colour} 28px)'></div>")
+
+    def row(lab: str, val: str, bar: str, cls: str = "") -> str:
+        return f"<div class='wf-row {cls}'><div class='lab'>{lab}</div><div class='val'>{val}</div><div class='wf-track'>{bar}{ref}</div></div>"
+    html = row("Top-32 average<small>where every player starts</small>", ui.num(base), from_edge(base, "#6b6a64"))
+    for label, value, ref_txt, gap, start, end in steps:
+        left, width = x(min(start, end)), max(abs(x(end) - x(start)), 0.6)
+        colour = ui.WIN if gap >= 0 else ui.LOSS
+        html += row(f"{escape(label)}<small>{escape(value)} vs {escape(ref_txt)}</small>", f"{gap:+.1f}",
+                    f"<div class='wf-bar' style='left:{left:.2f}%;width:{width:.2f}%;background:{colour};opacity:0.85'></div>")
+    html += row("Effective Average", f"<span style='color:{TOTAL_COLOR}'>{total[1]}</span>",
+                from_edge(level, TOTAL_COLOR), "wf-total")
+    cap = (f"<div class='wf-cap'>How {escape(name)} gets from an average top-32 player to the Effective Average, "
+           "in 3-dart-average points.</div>")
+    return WATERFALL_CSS + f"<div class='wf'>{cap}{html}</div>"
 
 
 HOW_CSS = f"""<style>
@@ -179,7 +221,7 @@ def _how_to_read(row: pd.Series, coef: pd.DataFrame, base: float) -> str:
     """The breakdown explained: three steps (start, rows, result), the inputs with a line each, then short notes."""
     eff, pi = ui.num(row["effective_average"]), ui.num(row["pi"], 2)
     steps = [("Start", f"An average top-32 player: <b>{ui.num(base)}</b>."),
-             ("Each row", "The gap in that input, in average points (▲ adds, ▼ takes away)."),
+             ("Each step", "The gap in that input, in average points (green adds, red takes away)."),
              ("Result", f"{ui.num(base)} + the rows = Effective Average <b>{eff}</b> → PI <b>{pi}</b>.")]
     html = HOW_CSS + "<div class='hr-steps'>" + "".join(
         f"<div class='hr-step'><span class='n'>{i}</span><b>{t}</b><div>{d}</div></div>"
