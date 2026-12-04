@@ -24,12 +24,12 @@ the average profile of the 32 strongest players on that day.
 
 ### Two parts: the player, and the player at this tournament
 
-| Part | Input | Share of the model | In 3-dart-average points |
+| Part | Input | Weight in the model | In 3-dart-average points |
 |---|---|---|---|
 | **The player (the PI)** | **Order of Merit**: the official PDC ranking, two years of prize money, the long-term record | 20 % | halving the rank number (#20 → #10) = 0.9 points |
 | | **3-dart average**: the last 20 major matches, the current level | 46 % | 1 point = 1 point |
 | | **Major Run Points**: how far the player got at the majors of the last 12 months (quarter-final 1, semi-final 2, final 3, title 4) | 10 % | 1 point = 0.27 points |
-| **The player at this tournament** | **Form at this event**: the average in this tournament's matches so far against the player's usual level | 23 % | 1 point above the usual level = 0.86 points |
+| **The player at this tournament** | **Form at this event**: the average in this tournament's matches so far against the player's usual level | 24 % | 1 point above the usual level = 0.86 points |
 
 The PI is the first part. Major Run Points count only in matches on a major (that is where they predict); since all
 the app's predictions are about majors, the PI is the strength on a major.

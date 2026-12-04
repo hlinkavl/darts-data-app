@@ -71,14 +71,16 @@ HORIZON = {"oom_rank": "Long-term record", "oom_momentum": "Trend over 12 months
            "major_runs_12m": "Results on the big stage", "form_major_l3": "Form right now"}
 INPUT_NOTES = {"oom_rank": "the official PDC ranking: two years of prize money",
                "avg_major": "the last 20 major matches",
-               "major_runs_12m": "majors of the last 12 months: quarter-final 1, semi-final 2, final 3, title 4; "
-                                 "counts only in matches on a major"}
+               "major_runs_12m": "majors of the last 12 months: quarter-final 1, semi-final 2, final 3, title 4"}
+COL_HEAD = "<div class='md-colhd'><span>Input</span><span>Weight in the model</span></div>"
 MD_CSS = f"""<style>
 .md-part {{border:1px solid {ui.GRID};border-left:4px solid var(--c);border-radius:12px;padding:16px 18px;
           background:#20201f;height:100%;box-sizing:border-box}}
 .md-part .tag {{color:var(--c);font-size:0.78em;font-weight:700;letter-spacing:.06em;text-transform:uppercase}}
 .md-part h4 {{margin:2px 0 6px;padding:0;font-size:1.12em;color:{ui.TEXT}}}
 .md-part .lead {{color:{ui.TEXT_2};font-size:0.9em;line-height:1.5;margin-bottom:10px}}
+.md-colhd {{display:flex;justify-content:space-between;color:{ui.TEXT_2};font-size:0.7em;font-weight:700;
+            letter-spacing:.06em;text-transform:uppercase;padding:4px 0 5px}}
 .md-in {{padding:9px 0;border-top:1px solid {ui.GRID}}}
 .md-in .top {{display:flex;justify-content:space-between;gap:10px;align-items:baseline}}
 .md-in .nm {{font-weight:600;color:{ui.TEXT}}}
@@ -115,7 +117,7 @@ MD_CSS = f"""<style>
 def _input_row(r, color: str) -> str:
     factor = r.avg_points_per_unit * (100 if r.predictor in ("elo", "major_elo")
                                       else 0.693 if r.predictor in ("oom_rank", "oom_momentum") else 1)
-    sub = " · ".join(s for s in (HORIZON.get(r.predictor), INPUT_NOTES.get(r.predictor)) if s)
+    sub = INPUT_NOTES.get(r.predictor, "")
     conv = CONVERSION.get(r.predictor, "{v:.2f}").format(v=factor)
     return (f"<div class='md-in' style='--c:{color}'><div class='top'><span class='nm'>{ui.predictor_name(r.predictor)}"
             f"</span><span class='w'>{r.weight_pct:.0f} %</span></div>"
@@ -189,7 +191,16 @@ def _form_example(coef: pd.DataFrame) -> str:
             + "</div>")
 
 
+def _round_to_100(shares: pd.Series) -> pd.Series:
+    """Whole percents that add up to 100: round down, then give the missing points to the largest remainders."""
+    floor = shares.astype(float).apply(math.floor)
+    missing = int(round(100 - floor.sum()))
+    order = (shares - floor).sort_values(ascending=False).index[:max(missing, 0)]
+    return floor.add(pd.Series(1, index=order), fill_value=0)
+
+
 def _parts(coef: pd.DataFrame) -> None:
+    coef = coef.assign(weight_pct=_round_to_100(coef["weight_pct"]))  # the shown weights add up to 100 %
     order = {p: i for i, p in enumerate(HORIZON)}
     player = sorted((r for r in coef.itertuples() if r.predictor != "event_form"),
                     key=lambda r: order.get(r.predictor, len(order)))
@@ -197,22 +208,21 @@ def _parts(coef: pd.DataFrame) -> None:
     c1, c2 = PART_COLORS
     one = (f"<div class='md-part' style='--c:{c1}'><div class='tag'>Part 1 · the player</div>"
            "<h4>Performance Index (PI)</h4>"
-           "<div class='lead'>A number from 0 to 10: ten times the chance to beat an average top-32 player in a "
-           "typical match on a major (first to 6 legs). 5 is an average top-32 player, 7 wins 70 % against one. "
-           "Updated every night.</div>" + "".join(_input_row(r, c1) for r in player) + _pi_example(coef) + "</div>")
+           "<div class='lead'>0 to 10: ten times the chance to beat an average top-32 player in a typical match "
+           "(first to 6 legs). 5 = average top-32, 7 wins 70 % against one.</div>"
+           + COL_HEAD + "".join(_input_row(r, c1) for r in player) + _pi_example(coef) + "</div>")
     two = ""
     if event:
         two = (f"<div class='md-part' style='--c:{c2}'><div class='tag'>Part 2 · the player at this tournament</div>"
                "<h4>Form at this event</h4>"
-               "<div class='lead'>Only while a tournament is running. The average of all the player's matches at "
-               "this tournament so far, minus the player's usual level. One match says little, so the form counts a third "
-               "after one match, half after two and two thirds after four. The data back this: learning its own "
-               "weights, the model gives one match about half the weight of three or more, and counting one match "
-               "fully predicts worse. It moves the chances at this tournament, never the PI.</div>" + _input_row(event[0], c2) + _form_example(coef) + "</div>")
+               "<div class='lead'>Only while a tournament runs: the average at this tournament so far minus the "
+               "player's usual level. It counts a third after one match, half after two, two thirds after four "
+               "(tested on the data). It moves the chances, never the PI.</div>"
+               + COL_HEAD + _input_row(event[0], c2) + _form_example(coef) + "</div>")
     st.markdown(MD_CSS + f"<div class='mc-grid-2' style='align-items:stretch'>{one}{two}</div>",
                 unsafe_allow_html=True)
-    st.caption(f"Shares of the model and what each input is worth in 3-dart-average points. Model "
-               f"{data.active_version()}.")
+    st.caption(f"Weight in the model = how much each input moves the predictions (all inputs together 100 %). "
+               f"Under it: what one unit is worth in 3-dart-average points. Model {data.active_version()}.")
 
 
 def _facts(items: list[tuple[str, str, str]]) -> None:
