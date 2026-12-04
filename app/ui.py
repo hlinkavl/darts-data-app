@@ -228,13 +228,6 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
 .vs-side {{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}}
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}
-.ov-grid {{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr;border:1px solid {GRID};border-radius:10px;
-          font-size:0.8em;overflow:hidden}}
-.ov-c {{padding:7px 12px;border-left:1px solid {GRID};min-width:0;display:flex;flex-direction:column;
-       justify-content:center;gap:2px}}
-.ov-c:first-child {{border-left:none}}
-.ov-c .cap {{color:{TEXT_2};font-size:0.85em;white-space:nowrap}}
-.ov-c .val {{white-space:nowrap;font-variant-numeric:tabular-nums}}
 @media (max-width: 640px) {{
   .st-key-mobile_nav_row {{display:block;margin-bottom:-0.4rem}}
   [data-testid="stSidebarNav"] {{display:none !important}}
@@ -253,10 +246,6 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
   .tc-card {{font-size:0.86rem;padding:12px 13px !important}}
-  .ov-grid {{grid-template-columns:repeat(3,1fr)}}
-  .ov-c {{padding:6px 9px}}
-  .ov-c:first-child {{grid-column:1 / -1;flex-direction:row;justify-content:space-between;border-bottom:1px solid {GRID}}}
-  .ov-c:nth-child(2) {{border-left:none}}
   .lb-legend {{grid-template-columns:1fr !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}

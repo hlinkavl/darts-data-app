@@ -182,21 +182,19 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
 
 
 def _overall_line(events: int, n: int, model: float, oom: float) -> str:
-    """The past majors as a small framed strip of cells split by thin lines: the sample, PI, OoM and the lead
-    (secondary to this event: small, muted, the leader in bold). On a phone the sample takes its own row."""
+    """The past majors: a small muted line with the sample, then one small left-aligned line:
+    PI and OoM (the leader bold) and the lead as a bubble. Secondary to this event: smaller, no bars."""
     lead = 100 * (model - oom) / n
     who, colour = ("PI", MODEL_COLOR) if lead >= 0 else ("OoM", OOM_COLOR)
 
-    def cell(cap: str, val: str, best: bool = False) -> str:
-        return (f"<div class='ov-c'><span class='cap'>{cap}</span><span class='val' style='color:"
-                f"{ui.TEXT if best else ui.TEXT_2};font-weight:{700 if best else 400}'>{val}</span></div>")
-    bubble = (f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;"
-              f"font-weight:700;align-self:flex-start'>{who} +{abs(lead):.1f} pts</span>")
-    return ("<div class='ov-grid'>"
-            + cell(f"{events} past majors", f"{n}&nbsp;matches")
-            + cell("🧠 PI", f"{100 * model / n:.1f}&nbsp;%", model >= oom)
-            + cell("🏅 OoM", f"{100 * oom / n:.1f}&nbsp;%", oom > model)
-            + f"<div class='ov-c'><span class='cap'>Lead</span>{bubble}</div></div>")
+    def side(emoji: str, name: str, v: float, best: bool) -> str:
+        return (f"<span style='white-space:nowrap;color:{ui.TEXT if best else ui.TEXT_2};font-weight:{700 if best else 400}'>"
+                f"{emoji} {name} {100 * v / n:.1f}&nbsp;%</span>")
+    return (f"<div style='color:{ui.TEXT_2};font-size:0.8em;margin-bottom:5px'>{events} past majors · {n}&nbsp;matches</div>"
+            f"<div style='display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;font-size:0.82em'>"
+            + side("🧠", "PI", model, model >= oom) + side("🏅", "OoM", oom, oom > model)
+            + f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:600;"
+            f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
@@ -210,11 +208,11 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
         if has_event:
-            html += "<div style='height:12px'></div>"
+            html += f"<div style='border-top:1px solid {ui.GRID};margin:10px 0 9px'></div>"
         html += _overall_line(events, an, am, ao)
     elif not has_event:
         return ""
-    return html + f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:8px'>{OOM_PICK_HELP}</div>"
+    return html + f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:10px'>{OOM_PICK_HELP}</div>"
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
