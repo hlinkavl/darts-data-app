@@ -110,6 +110,7 @@ Tested and left out, because they added nothing on top of these (or only in one 
 | Elo on majors only | measures almost the same as Major Run Points, a little weaker |
 | Prize-money momentum | helped only in the first half of the test |
 | Checkout % (long-term, on majors, at this event) | no clear gain; Wikipedia does not publish it, so it could not stay up to date |
+| PI change over 3 months (also its parts: average, rank, Major Run Points) | weight about zero and slightly worse predictions (tested 4 Dec 2026): once the current level is known, how fast a player got there adds nothing |
 
 Every input still passes the three automatic rules of the method (no duplicate above correlation 0.8; significant,
 positive and better on the 2025 validation period; significant in at least 80 % of 500 resampled datasets), with one
