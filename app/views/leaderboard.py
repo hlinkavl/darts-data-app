@@ -138,14 +138,20 @@ H2H_CSS = f"""<style>
 .h2h-bars > div {{height:4px;border-radius:2px;background:{ui.GRID}66;display:flex}}
 .h2h-bars > div:first-child {{justify-content:flex-end}}
 .h2h-bars span {{display:block;height:100%;border-radius:2px}}
+.h2h-row.main .h2h-top .v {{font-size:1.25em}}
+.h2h-row.main .h2h-top .k {{color:{ui.TEXT};font-weight:700;font-size:1em}}
+.h2h-row.main .h2h-bars > div {{height:6px;border-radius:3px}}
+.h2h-sub {{margin:14px 0 0;padding-top:10px;border-top:1px solid {ui.GRID};text-align:center;color:{ui.TEXT_2};
+          font-size:0.7em;font-weight:700;letter-spacing:.07em;text-transform:uppercase}}
 </style>"""
 H2H_TRAIL = "#5b5a55"  # the bar of the player behind in a stat: neutral, so only the leader carries a colour
 
 
 def _h2h_stats(ra: pd.Series, rb: pd.Series, oom) -> str:
-    """The two players stat by stat, as in a match-stats panel: the name in the middle, the values on the sides (the
-    better one bold) and two thin bars growing from the middle on a fixed scale per stat (the Order of Merit on the
-    log scale the model uses); only the leader's bar is in the player's colour."""
+    """The two players stat by stat, as in a match-stats panel: the PI first and stronger, then (set apart, "Made of")
+    its three inputs. The name in the middle, the values on the sides (the better one bold) and two thin bars growing
+    from the middle on a fixed scale per stat (the Order of Merit on the log scale the model uses); only the leader's
+    bar is in the player's colour."""
     def clamp(v, lo, hi) -> float:
         return 0.0 if v is None or pd.isna(v) else min(max((float(v) - lo) / (hi - lo), 0.0), 1.0)
 
@@ -156,18 +162,18 @@ def _h2h_stats(ra: pd.Series, rb: pd.Series, oom) -> str:
     def num_rank(txt: str):
         return float(txt.lstrip("#")) if txt.lstrip("#").isdigit() else None
     stats = [("PI", ui.num(ra["pi"], 2), ui.num(rb["pi"], 2), clamp(ra["pi"], 0, 10), clamp(rb["pi"], 0, 10)),
-             ("Effective Average", ui.num(ra["effective_average"]), ui.num(rb["effective_average"]),
-              clamp(ra["effective_average"], 80, 115), clamp(rb["effective_average"], 80, 115)),
              ("Order of Merit", rank_a, rank_b, _log_rank_score(num_rank(rank_a)), _log_rank_score(num_rank(rank_b))),
              ("3-dart average<i>L20</i>", ui.num(ra["avg_major"]), ui.num(rb["avg_major"]),
               clamp(ra["avg_major"], 80, 110), clamp(rb["avg_major"], 80, 110)),
              ("Major Run Points<i>12 mo</i>", f"{runs_a:.0f}", f"{runs_b:.0f}",
               clamp(runs_a, 0, runs_top), clamp(runs_b, 0, runs_top))]
     html = ""
-    for key, va, vb, sa, sb in stats:
+    for i, (key, va, vb, sa, sb) in enumerate(stats):
         lead_a, lead_b = sa > sb + 1e-9, sb > sa + 1e-9
         bar_a, bar_b = (ui.SERIES[0] if lead_a else H2H_TRAIL), (ui.SERIES[1] if lead_b else H2H_TRAIL)
-        html += (f"<div class='h2h-row'><div class='h2h-top'><div class='v{' lead' if lead_a else ''}'>{escape(va)}</div>"
+        if i == 1:  # the PI first and stronger; its three inputs set apart below it
+            html += "<div class='h2h-sub'>Made of</div>"
+        html += (f"<div class='h2h-row{' main' if i == 0 else ''}'><div class='h2h-top'><div class='v{' lead' if lead_a else ''}'>{escape(va)}</div>"
                  f"<div class='k'>{key}</div><div class='v r{' lead' if lead_b else ''}'>{escape(vb)}</div></div>"
                  f"<div class='h2h-bars'><div><span style='width:{100 * sa:.1f}%;background:{bar_a}'></span></div>"
                  f"<div><span style='width:{100 * sb:.1f}%;background:{bar_b}'></span></div></div></div>")
