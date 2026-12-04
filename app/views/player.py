@@ -39,6 +39,7 @@ INPUTS = {
                      "ln(rank a year ago) − ln(rank now): +0.69 = the rank number halved in a year, 0 = no change"),
 }
 TOTAL_COLOR = "#8cb8ee"  # soft blue for the Effective Average total
+RING = ui.SERIES[0] + "99"  # the photo ring in the header
 AVERAGE_INPUTS = ["avg_major", "avg_l30"]  # the model's 3-dart-average input anchors the Effective Average
 
 
@@ -73,12 +74,26 @@ def _header(name: str, row: pd.Series, info: pd.Series) -> None:
 
     base = _ref_average(row)
 
-    def metric(label: str, value: str, note: str) -> str:
-        return (f"<div class='ph-metric' style='flex:0 0 auto;min-width:150px;text-align:center;padding:0 22px;"
+    def metric(label: str, value: str, note: str, extra: str = "") -> str:
+        return (f"<div class='ph-metric' style='flex:0 0 auto;min-width:160px;text-align:center;padding:0 22px;"
                 f"border-left:1px solid {ui.GRID}'>"
                 f"<div style='{LABEL}'>{label}</div>"
                 f"<div class='val' style='font-size:2.6em;font-weight:700;color:{ui.TEXT};line-height:1.15'>{value}</div>"
-                f"<div style='color:{ui.TEXT_2};font-size:0.85em'>{note}</div></div>")
+                f"{extra}<div style='color:{ui.TEXT_2};font-size:0.8em;margin-top:5px'>{note}</div></div>")
+
+    # PI on its 0-10 scale: a thin bar with a tick at 5.0 (the average top-32 player)
+    pi_scale = (f"<div style='position:relative;height:6px;max-width:140px;margin:6px auto 0;border-radius:3px;"
+                f"background:{ui.GRID}'><div style='width:{10 * min(max(row['pi'], 0), 10):.1f}%;height:100%;"
+                f"border-radius:3px;background:{ui.SERIES[0]}'></div><div style='position:absolute;left:50%;top:-3px;"
+                f"width:2px;height:12px;border-radius:1px;background:{ui.TEXT_2}'></div></div>")
+    # Effective Average against the top-32 average as a small coloured pill
+    # from the rounded numbers, so it matches the waterfall total
+    delta = (round(round(row["effective_average"], 1) - round(base, 1), 1)
+             if base is not None and pd.notna(base) else None)
+    pill = ("" if delta is None else
+            f"<div style='margin-top:6px'><span style='display:inline-block;border-radius:999px;padding:1px 9px;"
+            f"font-size:0.8em;font-weight:700;color:{ui.WIN if delta >= 0 else ui.LOSS};"
+            f"background:{ui.WIN if delta >= 0 else ui.LOSS}22'>{delta:+.1f} vs top-32</span></div>")
 
     def chip(label: str, value: str) -> str:
         """A ranking as a labelled chip, so the two rankings never read as one number."""
@@ -91,18 +106,19 @@ def _header(name: str, row: pd.Series, info: pd.Series) -> None:
     # (ui.CSS) the photo sits next to the name and the two numbers share a row below.
     st.markdown(
         f"<div class='ph-card' style='display:flex;align-items:center;flex-wrap:wrap;gap:16px 0;border:1px solid {ui.GRID};"
-        f"border-radius:14px;padding:18px 8px 18px 22px;margin:4px 0 18px'>"
+        f"border-radius:14px;padding:20px 8px 20px 22px;margin:4px 0 18px;"
+        f"background:linear-gradient(120deg,{ui.SERIES[0]}1f 0%,{ui.SERIES[0]}08 45%,transparent 75%)'>"
         f"<div class='ph-photo' style='flex:0 0 auto;display:flex;align-items:center;padding-right:18px'>"
-        f"{ui.avatar(image, 120, name=name, ring=ui.GRID)}</div>"
+        f"{ui.avatar(image, 120, name=name, ring=RING)}</div>"
         f"<div class='ph-name' style='flex:1 1 260px;min-width:220px;padding-right:18px'>"
         f"<div class='big' style='font-size:2.1em;font-weight:700;line-height:1.2;color:{ui.TEXT}'>{escape(name)}</div>"
         f"<div style='color:{ui.TEXT_2};margin-top:4px'>{' · '.join(s for s in sub if s)}</div>"
         f"<div style='display:flex;flex-wrap:wrap;gap:8px;margin-top:10px'>"
         + chip("PDC Order of Merit", oom_txt) + chip("PI ranking", f"#{int(row['rank'])}") + "</div></div>"
         f"<div class='ph-metrics' style='display:flex;flex:0 0 auto'>"
-        + metric("Performance Index", ui.num(row["pi"], 2), "5.0 = average top-32 player")
+        + metric("Performance Index", ui.num(row["pi"], 2), "5.0 = average top-32 player", pi_scale)
         + metric("Effective Average", ui.num(row["effective_average"]),
-                 f"vs {ui.num(base)} top-32 average" if base is not None and pd.notna(base) else "")
+                 f"top-32 average {ui.num(base)}" if base is not None and pd.notna(base) else "", pill)
         + "</div></div>", unsafe_allow_html=True)
 
 
@@ -121,7 +137,7 @@ def _breakdown(row: pd.Series) -> None:
         if value is None or pd.isna(value) or not per_point or pd.isna(contrib):
             continue
         ref_txt = (ui.oom_rank(ref) if p == "oom_rank" else fmt(ref)) if ref is not None and pd.notna(ref) else "–"
-        rows.append((label, fmt(value), ref_txt, contrib / per_point, False))
+        rows.append((p, fmt(value), ref_txt, contrib / per_point, False))
     base = _ref_average(row)
     if rows and base is not None and pd.notna(base):
         # Shown to one decimal, the gaps must add up to the total as displayed: round the total from the displayed
@@ -142,37 +158,46 @@ def _breakdown(row: pd.Series) -> None:
                 st.markdown(_how_to_read(row, coef, base), unsafe_allow_html=True)
 
 
+# Short names for the waterfall rows (the long names wrap on a phone): name, and what it counts in small text.
+WATERFALL_LABELS = {"avg_major": ("3-dart average", "last 20 major matches"),
+                    "oom_rank": ("Order of Merit", "PDC ranking"),
+                    "major_runs_12m": ("Major Run Points", "last 12 months")}
+
 WATERFALL_CSS = f"""<style>
 .wf {{max-width:760px;padding-bottom:18px}}
-.wf-cap {{color:{ui.TEXT_2};font-size:0.86em;margin:-4px 0 10px}}
-.wf-row {{display:grid;grid-template-columns:minmax(0,1.25fr) 4.2em minmax(0,2fr);gap:12px;align-items:center;
-         padding:8px 0}}
-.wf-row .lab {{color:{ui.TEXT};line-height:1.25}}
-.wf-row .lab small {{display:block;color:{ui.TEXT_2};font-size:0.8em;margin-top:2px}}
-.wf-row .val {{text-align:right;font-weight:700;color:{ui.TEXT};font-variant-numeric:tabular-nums}}
-.wf-track {{position:relative;height:18px}}
-.wf-bar {{position:absolute;top:2px;height:14px;border-radius:3px}}
-.wf-ref {{position:absolute;top:-10px;bottom:-10px;border-left:1px dashed {ui.TEXT_2}66}}
-.wf-total {{border-top:1px solid {ui.GRID};margin-top:4px;padding-top:12px}}
-.wf-total .lab, .wf-total .val {{font-weight:700;font-size:1.08em}}
-@media (max-width: 640px) {{ .wf-row {{grid-template-columns:minmax(0,1.6fr) 3.2em minmax(0,1.1fr);gap:8px}}
-  .wf-row .lab {{font-size:0.88em}} }}
+.wf-cap {{color:{ui.TEXT_2};font-size:0.86em;margin:-4px 0 12px}}
+.wf-row {{display:grid;grid-template-columns:minmax(0,1.3fr) 5.5em minmax(0,2fr);gap:14px;align-items:center;
+         padding:9px 0}}
+.wf-row .lab {{color:{ui.TEXT};font-weight:600;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.wf-row .lab small {{display:block;color:{ui.TEXT_2};font-weight:400;font-size:0.78em;margin-top:2px;
+                    white-space:normal}}
+.wf-row .val {{text-align:right;line-height:1.2;font-variant-numeric:tabular-nums}}
+.wf-row .val b {{display:block;color:{ui.TEXT};font-size:1.25em}}
+.wf-row .val small {{color:{ui.TEXT_2};font-size:0.74em;white-space:nowrap}}
+.wf-track {{position:relative;height:20px}}
+.wf-bar {{position:absolute;top:3px;height:14px;border-radius:3px}}
+.wf-gap {{position:absolute;top:0;line-height:20px;font-size:0.86em;font-weight:700;color:{ui.TEXT};white-space:nowrap;
+         font-variant-numeric:tabular-nums}}
+.wf-ref {{position:absolute;top:-12px;bottom:-12px;border-left:1px dashed {ui.TEXT_2}66}}
+.wf-total {{border-top:1px solid {ui.GRID};margin-top:4px;padding-top:13px}}
+@media (max-width: 640px) {{ .wf-row {{grid-template-columns:minmax(0,1.2fr) 4.6em minmax(0,1.2fr);gap:9px}}
+  .wf-row .lab {{font-size:0.92em}} }}
 </style>"""
 
 
 def _waterfall(rows: list, base: float, name: str) -> str:
-    """Start at the top-32 average, one step per input (green adds, red takes away) and the Effective Average as the
-    last bar. The axis is cut a little below the smallest value, so the steps stay visible; the base and the total
-    fade in at the left edge to show the cut. A dashed line marks the top-32 average through all rows."""
+    """Start at the top-32 average, one step per input (green adds, red takes away, the gap written next to the
+    step) and the Effective Average as the last bar. Each row shows the player's value in bold with the top-32
+    average under it. The axis is cut a little below the smallest value, so the steps stay visible; the base and the
+    total fade in at the left edge to show the cut. A dashed line marks the top-32 average through all rows."""
     steps, level = [], base
-    for label, value, ref_txt, gap, total in rows:
+    for key, value, ref_txt, gap, total in rows:
         if not total:
-            steps.append((label, value, ref_txt, gap, level, level + gap))
+            steps.append((key, value, ref_txt, gap, level, level + gap))
             level = round(level + gap, 1)
-    total = rows[-1]
     points = [base, level] + [s[5] for s in steps]
     span = max(max(points) - min(points), 4.0)
-    lo, hi = min(points) - 0.35 * span, max(points) + 0.08 * span
+    lo, hi = min(points) - 0.45 * span, max(points) + 0.3 * span  # room for the gap labels on both sides
 
     def x(v: float) -> float:
         return 100 * (v - lo) / (hi - lo)
@@ -182,16 +207,22 @@ def _waterfall(rows: list, base: float, name: str) -> str:
         return (f"<div class='wf-bar' style='left:0;width:{x(v):.2f}%;"
                 f"background:linear-gradient(90deg,{colour}00,{colour} 28px)'></div>")
 
-    def row(lab: str, val: str, bar: str, cls: str = "") -> str:
-        return f"<div class='wf-row {cls}'><div class='lab'>{lab}</div><div class='val'>{val}</div><div class='wf-track'>{bar}{ref}</div></div>"
-    html = row("Top-32 average<small>where every player starts</small>", ui.num(base), from_edge(base, "#6b6a64"))
-    for label, value, ref_txt, gap, start, end in steps:
+    def row(lab: str, sub: str, val: str, ref_val: str, bar: str, cls: str = "") -> str:
+        under = f"<small>{ref_val}</small>" if ref_val else ""
+        return (f"<div class='wf-row {cls}'><div class='lab'>{lab}<small>{sub}</small></div>"
+                f"<div class='val'>{val}{under}</div><div class='wf-track'>{bar}{ref}</div></div>")
+    html = row("Top-32 average", "where every player starts", f"<b>{ui.num(base)}</b>", "", from_edge(base, "#6b6a64"))
+    for key, value, ref_txt, gap, start, end in steps:
+        lab, sub = WATERFALL_LABELS.get(key, (INPUTS[key][0], ""))
         left, width = x(min(start, end)), max(abs(x(end) - x(start)), 0.6)
         colour = ui.WIN if gap >= 0 else ui.LOSS
-        html += row(f"{escape(label)}<small>{escape(value)} vs {escape(ref_txt)}</small>", f"{gap:+.1f}",
-                    f"<div class='wf-bar' style='left:{left:.2f}%;width:{width:.2f}%;background:{colour};opacity:0.85'></div>")
-    html += row("Effective Average", f"<span style='color:{TOTAL_COLOR}'>{total[1]}</span>",
-                from_edge(level, TOTAL_COLOR), "wf-total")
+        side = (f"left:calc({x(end):.2f}% + 6px)" if gap >= 0 else f"right:calc({100 - x(end):.2f}% + 6px)")
+        bar = (f"<div class='wf-bar' style='left:{left:.2f}%;width:{width:.2f}%;background:{colour};opacity:0.85'></div>"
+               f"<div class='wf-gap' style='{side}'>{gap:+.1f}</div>")
+        html += row(escape(lab), escape(sub), f"<b>{escape(value)}</b>", f"top-32: {escape(ref_txt)}", bar)
+    total = rows[-1]
+    html += row("Effective Average", f"top-32 average {total[3]:+.1f}",
+                f"<b style='color:{TOTAL_COLOR}'>{total[1]}</b>", "", from_edge(level, TOTAL_COLOR), "wf-total")
     cap = (f"<div class='wf-cap'>How {escape(name)} gets from an average top-32 player to the Effective Average, "
            "in 3-dart-average points.</div>")
     return WATERFALL_CSS + f"<div class='wf'>{cap}{html}</div>"

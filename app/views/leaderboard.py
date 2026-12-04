@@ -10,11 +10,11 @@ import data
 import ui
 
 TOP_ROWS = 25  # rows before "Show all"
-# Grid columns: rank, player (the other ranking under the name), PI with its bar, the monthly change, the average.
+# Grid columns: rank, player (the other ranking under the name), PI with its bar, the 3-month change, the average.
 # On a phone: rank, player (the other ranking and the average under the name), PI (the change under it).
-COLS = "34px minmax(170px,1.6fr) minmax(120px,1fr) 70px 76px"
+COLS = "34px minmax(170px,1.6fr) minmax(120px,1fr) 76px 76px"
 COLS_PHONE = "24px minmax(0,1fr) 92px"
-CHANGE_DAYS = 28  # the change column compares with the latest snapshot at least this old (about a month)
+CHANGE_MONTHS = 3  # the change column compares with the latest snapshot at least this old (as On the rise)
 # Ranking choice -> (first column = sort key, second column shown next to the name)
 ORDERS = {"PDC Order of Merit": ("oom", "rank"), "Performance Index": ("rank", "oom")}
 FORMATS = {"Typical match (first to 6 legs)": (6, "legs")} | {f"First to {n} legs": (n, "legs") for n in (3, 4, 5, 7, 8, 10, 11, 16, 18)} \
@@ -32,7 +32,7 @@ def _rank(v) -> str:
 
 def _board_html(board: pd.DataFrame, first: str, second: str, mark, photos: dict) -> str:
     """The leaderboard as ranked-list rows (ui.ranked_list): rank, player, PI with its bar, the change in the last
-    month and the average over the last 20 major matches. On a phone the change goes under the PI and the average
+    3 months and the average over the last 20 major matches. On a phone the change goes under the PI and the average
     under the name."""
     other = "PI #" if second == "rank" else "OoM #"
     muted = f"color:{ui.TEXT_2};font-size:12px;font-weight:400"
@@ -43,7 +43,7 @@ def _board_html(board: pd.DataFrame, first: str, second: str, mark, photos: dict
         return f"<span class='{'up' if v > 0 else 'down'}'>{'▲' if v > 0 else '▼'}&nbsp;{abs(v):.2f}</span>"
 
     head = ("<div class='row head'><div class='rk'>#</div><div>Player</div><div class='num'>PI</div>"
-            "<div class='num w'>±&nbsp;month</div><div class='num w'>Avg&nbsp;L20</div></div>")
+            "<div class='num w'>±&nbsp;3&nbsp;months</div><div class='num w'>Avg&nbsp;L20</div></div>")
     rows = []
     for r in board.itertuples():
         name = escape(r.player_name, quote=True)
@@ -67,8 +67,8 @@ def _legend(since) -> str:
     phone)."""
     items = [("PI", "Performance Index, our model: 10 × the chance to beat an average top-32 player in a typical "
                     "match. 5.0 = an average top-32 player; the bar shows it on the 0–10 scale."),
-             ("± month", f"How much the PI moved since {since:%-d %b}: ▲ up, ▼ down. It is not the form at a "
-                         "tournament."),
+             ("± 3 months", f"How much the PI moved since {since:%-d %b} (3 months, as On the rise): ▲ up, ▼ down. "
+                              "It is not the form at a tournament."),
              ("Avg L20", "The 3-dart average in the player's last 20 major matches (on a phone under the name).")]
     cells = "".join(f"<div><b style='color:{ui.TEXT}'>{t}</b><div style='color:{ui.TEXT_2};margin-top:2px'>{d}</div></div>"
                     for t, d in items)
@@ -102,10 +102,10 @@ def render() -> None:
         st.warning("No Performance Index yet.")
         return
     hist = data.table("performance_index")
-    # The change column: against the latest snapshot at least CHANGE_DAYS older than the current one (the monthly
-    # snapshot of the 1st would otherwise be only days old early in a month).
+    # The change column: against the latest snapshot at least CHANGE_MONTHS older than the current one, as the PI
+    # change in On the rise (tournaments._momentum).
     snapshots = sorted(pd.to_datetime(hist["as_of_date"]).unique())
-    older = [d for d in snapshots if d <= snapshots[-1] - pd.Timedelta(days=CHANGE_DAYS)] if snapshots else []
+    older = [d for d in snapshots if d <= snapshots[-1] - pd.DateOffset(months=CHANGE_MONTHS)] if snapshots else []
     since = older[-1] if older else (snapshots[0] if snapshots else pd.Timestamp.now())
     prev = hist[pd.to_datetime(hist["as_of_date"]) == since] if older else pd.DataFrame(columns=["player_key", "pi"])
     board = pi.merge(prev[["player_key", "pi"]].rename(columns={"pi": "pi_prev"}), on="player_key", how="left")
