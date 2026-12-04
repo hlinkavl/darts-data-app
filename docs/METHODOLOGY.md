@@ -190,6 +190,8 @@ Every finished major is predicted again as if before its first dart: strengths a
 only. Thirteen majors of 2025–2026, 529 matches:
 
 - the pre-match favourite won **69.8 %** of matches; the higher-ranked player in the Order of Merit won 66.7 %;
+- the two picked different favourites in only 48 matches; there the model was right 32 times, the Order of
+  Merit 16 times (the whole gap of 3.0 points comes from these);
 - adjusting to each round's format makes the chances more accurate (log loss 0.601 → 0.596);
 - the title favourite won **6 of the 13** events.
 

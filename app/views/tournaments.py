@@ -152,6 +152,19 @@ def _picks(draw: pd.DataFrame) -> tuple[int, float, float | None] | None:
     return len(m), float(model.sum()), float(oom.sum())
 
 
+def _disagreements(draw: pd.DataFrame) -> tuple[int, int, int] | None:
+    """Played matches where the model and the Order of Merit picked different favourites (even picks out): how many,
+    and how often each one was right. The gap between the two shares of correct picks comes only from these."""
+    if draw.empty or "oom_a" not in draw.columns:
+        return None
+    walkover = draw["walkover"].fillna(False).astype(bool) if "walkover" in draw.columns else False
+    m = draw[_known(draw["winner"]) & ~walkover & draw["p_a"].notna()]
+    ra, rb = m["oom_a"].fillna(UNRANKED), m["oom_b"].fillna(UNRANKED)
+    a_won, pi_a, oom_a = m["winner"] == m["player_a"], m["p_a"] > 0.5, ra < rb
+    split = (pi_a != oom_a) & (m["p_a"] != 0.5) & (ra != rb)
+    return int(split.sum()), int((split & (pi_a == a_won)).sum()), int((split & (oom_a == a_won)).sum())
+
+
 OOM_PICK_HELP = "🧠 PI = Performance Index, our model · 🏅 OoM = Order of Merit ranking"
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
@@ -186,32 +199,36 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
             f"<div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
 
 
-def _overall_line(events: int, n: int, model: float, oom: float) -> str:
-    """The past majors, secondary to this event: one small muted row with a single bullet bar (the PI share as the bar,
-    the OoM share as an orange tick on the same scale) and the lead as a badge; the sample and a key above it."""
+def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | None) -> str:
+    """The past majors, secondary to this event: the sample with the lead as a badge, then only the matches where the
+    two picked different favourites, as one split bar of who was right (the lead comes only from these)."""
     lead = 100 * (model - oom) / n
     who, colour = ("PI", MODEL_COLOR) if lead >= 0 else ("OoM", OOM_COLOR)
-    pi, om = 100 * model / n, 100 * oom / n
-    bar = (f"<div style='position:relative;height:6px;border-radius:3px;background:{ui.GRID}'>"
-           f"<div style='width:{pi:.1f}%;height:100%;border-radius:3px;background:{MODEL_COLOR};opacity:0.8'></div>"
-           f"<div style='position:absolute;left:calc({om:.1f}% - 1px);top:-4px;width:3px;height:14px;border-radius:1px;"
-           f"background:{OOM_COLOR}'></div></div>")
-    key = (f"<span style='white-space:nowrap'><span style='display:inline-block;width:10px;height:5px;border-radius:2px;"
-           f"background:{MODEL_COLOR};vertical-align:middle'></span> PI {pi:.1f}&nbsp;%</span>"
-           f"<span style='white-space:nowrap'><span style='display:inline-block;width:3px;height:10px;border-radius:1px;"
-           f"background:{OOM_COLOR};vertical-align:middle'></span> OoM {om:.1f}&nbsp;%</span>")
-    return (f"<div style='display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:6px 12px;align-items:center;"
-            f"color:{ui.TEXT_2};font-size:0.78em'>"
-            f"<span style='white-space:nowrap'>{events} past majors</span>"
-            f"<div style='display:flex;flex-wrap:wrap;gap:2px 14px;font-size:0.92em'>{key}</div><span></span>"
-            f"<span style='white-space:nowrap;font-size:0.92em'>{n}&nbsp;matches</span>{bar}"
+    head = (f"<div style='display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:{ui.TEXT_2};font-size:0.8em'>"
+            f"<span>{events} past majors · {n}&nbsp;matches</span>"
             f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
             f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></div>")
+    if not split or not split[0]:
+        return head
+    k, pi_right, oom_right = split
+    pi_lead, oom_lead = pi_right > oom_right, oom_right > pi_right
+
+    def label(text: str, lead_side: bool) -> str:
+        return (f"<span style='color:{ui.TEXT if lead_side else ui.TEXT_2};font-weight:{700 if lead_side else 400};"
+                f"white-space:nowrap'>{text}</span>")
+    return (head + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin:10px 0 5px'>Different favourites in "
+            f"{k} matches · who was right:</div>"
+            f"<div style='display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden'>"
+            f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};opacity:{0.85 if pi_lead else 0.45}'></div>"
+            f"<div style='flex:1;background:{OOM_COLOR};opacity:{0.85 if oom_lead else 0.45}'></div></div>"
+            f"<div style='display:flex;justify-content:space-between;font-size:0.78em;margin-top:4px'>"
+            + label(f"🧠 PI {pi_right}", pi_lead) + label(f"{oom_right} OoM 🏅", oom_lead) + "</div>")
 
 
-def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
+def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
     """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
-    information, then below a line the past majors as one small bullet-bar row; one line says what each favourite is.
+    information, then below a line the past majors (where the two disagreed, who was right); one line says what each
+    favourite is.
     No section label: the picks (10/15) and the sample (529 matches) say what the shares are."""
     html = ""
     has_event = bool(picks and picks[2] is not None)
@@ -222,7 +239,7 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
         an, am, ao = all_picks
         if has_event:
             html += f"<div style='border-top:1px solid {ui.GRID};margin:14px 0 12px'></div>"
-        html += _overall_line(events, an, am, ao)
+        html += _overall_line(events, an, am, ao, split)
     elif not has_event:
         return ""
     return html + f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:10px'>{OOM_PICK_HELP}</div>"
@@ -246,7 +263,8 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
                 if len(winners) else ("", _starts(ev), ""))
     all_bt = data.table("tournament_draw_matches")
     bt = all_bt[all_bt["mode"] == "backtest"] if len(all_bt) else all_bt
-    compare = _comparison(_picks(draw), _picks(bt) if len(bt) else None, bt["wiki_title"].nunique() if len(bt) else 0)
+    compare = _comparison(_picks(draw), _picks(bt) if len(bt) else None, bt["wiki_title"].nunique() if len(bt) else 0,
+                          _disagreements(bt) if len(bt) else None)
     k, v, sub = side
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     st.subheader(ev["name"])
