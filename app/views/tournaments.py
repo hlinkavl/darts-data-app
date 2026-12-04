@@ -216,12 +216,12 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
     def label(text: str, lead_side: bool) -> str:
         return (f"<span style='color:{ui.TEXT if lead_side else ui.TEXT_2};font-weight:{700 if lead_side else 400};"
                 f"white-space:nowrap'>{text}</span>")
-    return (head + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin:10px 0 5px'>They backed different players in "
+    return (head + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin:14px 0 7px'>They backed different players in "
             f"<b style='color:{ui.TEXT}'>{k} matches</b>. Who picked the winner:</div>"
             f"<div style='display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden'>"
             f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};opacity:{0.85 if pi_lead else 0.45}'></div>"
             f"<div style='flex:1;background:{OOM_COLOR};opacity:{0.85 if oom_lead else 0.45}'></div></div>"
-            f"<div style='display:flex;justify-content:space-between;font-size:0.78em;margin-top:4px'>"
+            f"<div style='display:flex;justify-content:space-between;font-size:0.78em;margin-top:6px'>"
             + label(f"🧠 PI · {pi_right} matches", pi_lead) + label(f"{oom_right} matches · OoM 🏅", oom_lead) + "</div>")
 
 
@@ -242,7 +242,7 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split
         html += _overall_line(events, an, am, ao, split)
     elif not has_event:
         return ""
-    return html + f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:10px'>{OOM_PICK_HELP}</div>"
+    return html + f"<div class='tc-foot'>{OOM_PICK_HELP}</div>"  # a footer strip of the card (ui.CSS)
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:

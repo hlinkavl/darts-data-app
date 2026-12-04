@@ -216,6 +216,9 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
 .vs-side {{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}}
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}
+/* The legend under the tournament card's comparison: a footer strip across the card's bottom. */
+.tc-foot {{margin:16px -16px -14px;padding:9px 16px;border-top:1px solid {GRID};background:#20201f;
+          border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.72em}}
 /* Tabs (Tournament Overview, Rankings): bigger, bolder labels, a clear red underline on the open tab, a visible
    baseline and room before the tab's content. */
 [data-testid="stTabs"] [role="tablist"] {{gap:28px}}
@@ -243,6 +246,7 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
   .tc-card {{font-size:0.86rem;padding:12px 13px !important}}
+  .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
