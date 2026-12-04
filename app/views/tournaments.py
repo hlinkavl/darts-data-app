@@ -207,7 +207,7 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
     head = (f"<div style='display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:{ui.TEXT_2};font-size:0.8em'>"
             f"<span>{events} past majors · {n}&nbsp;matches</span>"
             f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
-            f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></div>")
+            f"white-space:nowrap'>{who} +{abs(lead):.1f} p.p.</span></div>")
     if not split or not split[0]:
         return head
     k, pi_right, oom_right = split
@@ -216,13 +216,13 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
     def label(text: str, lead_side: bool) -> str:
         return (f"<span style='color:{ui.TEXT if lead_side else ui.TEXT_2};font-weight:{700 if lead_side else 400};"
                 f"white-space:nowrap'>{text}</span>")
-    return (head + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin:10px 0 5px'>Different favourites in "
-            f"{k} matches · who was right:</div>"
+    return (head + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin:10px 0 5px'>They backed different players in "
+            f"<b style='color:{ui.TEXT}'>{k} matches</b>. Who picked the winner:</div>"
             f"<div style='display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden'>"
             f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};opacity:{0.85 if pi_lead else 0.45}'></div>"
             f"<div style='flex:1;background:{OOM_COLOR};opacity:{0.85 if oom_lead else 0.45}'></div></div>"
             f"<div style='display:flex;justify-content:space-between;font-size:0.78em;margin-top:4px'>"
-            + label(f"🧠 PI {pi_right}", pi_lead) + label(f"{oom_right} OoM 🏅", oom_lead) + "</div>")
+            + label(f"🧠 PI · {pi_right} matches", pi_lead) + label(f"{oom_right} matches · OoM 🏅", oom_lead) + "</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
