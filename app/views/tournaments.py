@@ -211,8 +211,9 @@ def _overall_line(events: int, n: int, model: float, oom: float) -> str:
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
     """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
-    information, then below a line the past majors as one small bullet-bar row; one line says what each favourite is."""
-    html = f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Whose favourite won more often</div>"
+    information, then below a line the past majors as one small bullet-bar row; one line says what each favourite is.
+    No section label: the picks (10/15) and the sample (529 matches) say what the shares are."""
+    html = ""
     has_event = bool(picks and picks[2] is not None)
     if has_event:
         n, model, oom = picks
