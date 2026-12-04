@@ -240,9 +240,9 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         side = ("Stage", _stage(draw), "")
     else:
         winners = preds[preds["round_name"] == "Winner"].nlargest(1, "p_reach")
-        fav = (f"model's favourite {winners['player_name'].iloc[0]} {ui.pct(winners['p_reach'].iloc[0])}"
-               if len(winners) else "")
-        side = ("Starts", _starts(ev), fav)
+        # one short line like the finished events' champion line (the dates are already on the first line)
+        side = (("Favourite", f"{winners['player_name'].iloc[0]} {ui.pct(winners['p_reach'].iloc[0])}", _starts(ev))
+                if len(winners) else ("", _starts(ev), ""))
     all_bt = data.table("tournament_draw_matches")
     bt = all_bt[all_bt["mode"] == "backtest"] if len(all_bt) else all_bt
     compare = _comparison(_picks(draw), _picks(bt) if len(bt) else None, bt["wiki_title"].nunique() if len(bt) else 0)
@@ -265,11 +265,11 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
 
 
 def _starts(ev: dict) -> str:
+    """When the event starts, relative to today ("starts in 7 days")."""
     if ev["start"] is None or pd.isna(ev["start"]):
-        return "–"
+        return ""
     days = (pd.Timestamp(ev["start"]).normalize() - pd.Timestamp.now().normalize()).days
-    when = "today" if days <= 0 else ("tomorrow" if days == 1 else f"in {days} days")
-    return f"{pd.Timestamp(ev['start']):%a %d %b}, {when}"
+    return "starts today" if days <= 0 else ("starts tomorrow" if days == 1 else f"starts in {days} days")
 
 
 # ------------------------------------------------------------------------------------------- predictions
