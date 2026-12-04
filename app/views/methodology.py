@@ -69,8 +69,8 @@ def _backtest_chart(bt: pd.DataFrame) -> go.Figure:
 PART_COLORS = (ui.SERIES[0], ui.SERIES[2])  # 1 the player (blue), 2 the player at this tournament (aqua)
 HORIZON = {"oom_rank": "Long-term record", "oom_momentum": "Trend over 12 months", "avg_major": "Current level",
            "major_runs_12m": "Results on the big stage", "form_major_l3": "Form right now"}
-INPUT_NOTES = {"oom_rank": "two years of prize money, the official ranking",
-               "avg_major": "3-dart average in the last 20 major matches",
+INPUT_NOTES = {"oom_rank": "the official PDC ranking: two years of prize money",
+               "avg_major": "the last 20 major matches",
                "major_runs_12m": "majors of the last 12 months: quarter-final 1, semi-final 2, final 3, title 4; "
                                  "counts only in matches on a major"}
 MD_CSS = f"""<style>
@@ -146,8 +146,8 @@ def _pi_example(coef: pd.DataFrame) -> str:
     preds = set(coef["predictor"])
     rows = []
     if "oom_rank" in preds and pd.notna(top.get("oom_rank")):
-        rows.append(_step("PDC Order of Merit", "the official ranking", f"#{math.exp(-float(top['oom_rank'])):.0f}"))
-    rows.append(_step("3-dart average on majors", "the last 20 major matches", f"{float(top['avg_major']):.1f}"))
+        rows.append(_step("Order of Merit", "the official PDC ranking", f"#{math.exp(-float(top['oom_rank'])):.0f}"))
+    rows.append(_step("3-dart average", "the last 20 major matches", f"{float(top['avg_major']):.1f}"))
     if "major_runs_12m" in preds and pd.notna(top.get("major_runs_12m")):
         rows.append(_step("Major Run Points", "the majors of the last 12 months",
                           f"{float(top['major_runs_12m']):.0f}"))
@@ -203,7 +203,7 @@ def _parts(coef: pd.DataFrame) -> None:
     two = ""
     if event:
         two = (f"<div class='md-part' style='--c:{c2}'><div class='tag'>Part 2 · the player at this tournament</div>"
-               "<h4>Form at This Event</h4>"
+               "<h4>Form at this event</h4>"
                "<div class='lead'>Only while a tournament is running. The average of all the player's matches at "
                "this tournament so far, minus the player's usual level. One match says little, so the form counts a third "
                "after one match, half after two and two thirds after four. The data back this: learning its own "

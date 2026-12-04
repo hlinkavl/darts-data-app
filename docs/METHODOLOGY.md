@@ -26,8 +26,8 @@ the average profile of the 32 strongest players on that day.
 
 | Part | Input | Share of the model | In 3-dart-average points |
 |---|---|---|---|
-| **The player (the PI)** | **PDC Order of Merit rank**: two years of prize money, the long-term record | 20 % | halving the rank number (#20 → #10) = 0.9 points |
-| | **3-dart average on majors**: the last 20 major matches, the current level | 46 % | 1 point = 1 point |
+| **The player (the PI)** | **Order of Merit**: the official PDC ranking, two years of prize money, the long-term record | 20 % | halving the rank number (#20 → #10) = 0.9 points |
+| | **3-dart average**: the last 20 major matches, the current level | 46 % | 1 point = 1 point |
 | | **Major Run Points**: how far the player got at the majors of the last 12 months (quarter-final 1, semi-final 2, final 3, title 4) | 10 % | 1 point = 0.27 points |
 | **The player at this tournament** | **Form at this event**: the average in this tournament's matches so far against the player's usual level | 23 % | 1 point above the usual level = 0.86 points |
 
@@ -41,7 +41,7 @@ PI. In a player's first match of a tournament it is 0, and it counts more with e
 
 **Example: Luke Littler at the World Championship** (the numbers of 1 Dec 2026)
 
-| | Average on majors (the usual level) | Form at this event | Chances as if the PI were |
+| | 3-dart average (the usual level) | Form at this event | Chances as if the PI were |
 |---|---|---|---|
 | **Round 1** | 104.1 (the last 20 major matches) | 0 (no match played yet) | 8.18 (the PI) |
 | **Round 2**, after winning round 1 with a 110.1 average | about 104.4 (round 1 is now one of the 20) | (110.1 − 104.4) × 1/3 = **+1.9** | about 8.45 |
@@ -59,10 +59,6 @@ PI. In a player's first match of a tournament it is 0, and it counts more with e
   0.6335 vs 0.6324, better in 98 % of resamples); shrinking by 3 or 5 instead of 2 makes no measurable difference.
 - **+1.9 points of form** are worth about 1.6 points of 3-dart average (0.86 each), so for the next round Littler plays
   like a player with a PI of 8.45 instead of 8.18. The PI itself stays 8.18 plus the small change of the usual level.
-
-**Form (L3 major matches)** in the head-to-head is the average in the last 3 major matches
-minus the last 20. It is context only, not an input: three matches are a small sample, and it added nothing to the
-predictions next to the 20-match average (it was in the model until 1 Dec 2026).
 
 The World Grand Prix is left out of the averages (it is double-in, which lowers everyone's average). A player needs
 5 major matches to get a PI, so about 110 of the 150 tracked players have one.
@@ -94,7 +90,7 @@ on earlier matches only, refitted every quarter since July 2023, 1,729 major mat
 | Step | Input added | Log loss on majors (lower is better) |
 |---|---|---|
 | 0 | Order of Merit rank only | 0.652 |
-| 1 | + 3-dart average on majors | 0.641 |
+| 1 | + 3-dart average (last 20 major matches) | 0.641 |
 | 2 | + form at this event | 0.637 |
 | 3 | + Major Run Points | 0.633 |
 

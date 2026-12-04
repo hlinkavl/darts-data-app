@@ -22,7 +22,7 @@ COUNTRY = {"ENG": "England", "SCO": "Scotland", "WAL": "Wales", "NIR": "Northern
 
 # How each PI input is shown in the breakdown: label, value format, one-line explanation.
 INPUTS = {
-    "avg_major": ("3-Dart Average on majors (L20)", lambda v: f"{v:.2f}", "Points per 3 darts in the last 20 major matches"),
+    "avg_major": ("3-dart average", lambda v: f"{v:.2f}", "Points per 3 darts in the last 20 major matches"),
     "form_major": ("Form on majors (L6 vs L20)", lambda v: f"{v:+.2f}",
                    "Average of the last 6 major matches minus the last 20"),
     "form_major_l3": ("Recent form on majors (L3 vs L20)", lambda v: f"{v:+.2f}",
@@ -32,8 +32,8 @@ INPUTS = {
     "form": ("Form (L10 vs L30)", lambda v: f"{v:+.2f}",
              "Average of the last 10 matches minus the last 30; below zero = currently under the usual level"),
     "elo": ("Opponent-Weighted Elo", lambda v: f"{v:.0f}", "Rating from results: wins over strong players count more"),
-    "oom_rank": ("PDC Order of Merit", lambda v: ui.oom_rank(v), "The official ranking: two years of prize money"),
-    "major_runs_12m": ("Major Run Points (12 months)", lambda v: f"{v:.0f}",
+    "oom_rank": ("Order of Merit", lambda v: ui.oom_rank(v), "The official PDC ranking: two years of prize money"),
+    "major_runs_12m": ("Major Run Points", lambda v: f"{v:.0f}",
                        "Majors of the last 12 months: quarter-final 1, semi-final 2, final 3, title 4"),
     "oom_momentum": ("Order of Merit momentum (12 months)", lambda v: f"{v:+.2f}",
                      "ln(rank a year ago) − ln(rank now): +0.69 = the rank number halved in a year, 0 = no change"),

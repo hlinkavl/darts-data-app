@@ -74,7 +74,6 @@ def num(x, digits: int = 1) -> str:
 
 
 # Form (L3 major matches): the 3-dart average in the last 3 major matches minus the last 20. Context only, not in the PI.
-FORM_LABEL = "Form (L3 major matches)"
 
 
 def signed(x, digits: int = 2) -> str:
@@ -100,30 +99,19 @@ def form_chips(results: list[str]) -> str:
 
 DISPLAY_NAMES = {
     "avg_l30": "3-Dart Average (L30)", "form": "Form (L10 vs L30)", "elo": "Opponent-Weighted Elo",
-    "oom_rank": "PDC Order of Merit", "experience": "Experience", "big_stage_delta": "Big-Stage Delta",
-    "stage_delta": "Stage Delta", "avg_major": "3-Dart Average on Majors (L20)", "form_major": "Form on Majors (L6)",
+    "oom_rank": "Order of Merit", "experience": "Experience", "big_stage_delta": "Big-Stage Delta",
+    "stage_delta": "Stage Delta", "avg_major": "3-dart average", "form_major": "Form on Majors (L6)",
     "form_major_l3": "Recent Form on Majors (L3)",
     "major_elo": "Big-Stage Elo", "major_experience": "Big-Stage Experience",
     "oom_momentum": "Order of Merit Momentum", "major_qf_12m": "Major Quarter-finals (12 months)",
     "major_points_12m": "Major Results Points", "major_titles_24m": "Major Titles (24 months)",
     "top32_share_5y": "Time in the Top 32", "oom_best_3y": "Best Order of Merit Rank (3 years)",
-    "major_runs_12m": "Major Run Points (12 months)", "event_form": "Form at This Event",
+    "major_runs_12m": "Major Run Points", "event_form": "Form at this event",
 }
 
 
 def predictor_name(code: str) -> str:
     return DISPLAY_NAMES.get(code, code.replace("_", " ").title())
-
-
-# ------------------------------------------------------------------------------------------- help texts
-
-PI_HELP = ("Performance Index: 10 × the chance to beat an average top-32 player in a typical match (first to 6 legs). "
-           "5 = a typical top-32 player, 7 = wins 70 % of such matches.")
-EFFECTIVE_AVERAGE_HELP = (
-    "The player's whole strength as one 3-dart average. Start from an average top-32 player (the mean of the 32 "
-    "strongest players): their 3-dart average is the base. Compare the player with them in every input of the model "
-    "(3-dart average, form, Elo, Order of Merit) and turn each gap into average points. Base + gaps = Effective "
-    "Average, and the PI follows from it. Read it like a normal average: 102 beats 97.")
 
 
 # ----------------------------------------------------------------------------------------------- photos
