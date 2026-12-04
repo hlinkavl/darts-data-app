@@ -156,9 +156,6 @@ OOM_PICK_HELP = "🧠 PI = Performance Index, our model · 🏅 OoM = Order of M
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
 
-PANEL = "#262624"  # the theme's secondary background: a soft tinted panel for secondary blocks
-
-
 def _bar_rows(n: int, model: float, oom: float, compact: bool = False) -> str:
     """Per side an emoji label, a bar of the share of its favourites that won and the share; the leader's bar in full
     colour and its share bold green, the other muted. Full size also shows the picks right of all matches (37/63)."""
@@ -190,22 +187,31 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
 
 
 def _overall_line(events: int, n: int, model: float, oom: float) -> str:
-    """The past majors as a track-record panel on a soft tinted background (secondary to this event): a header with
-    the sample and the lead as a badge, then the same two bars, thin and smaller."""
+    """The past majors, secondary to this event: one small muted row with a single bullet bar (the PI share as the bar,
+    the OoM share as an orange tick on the same scale) and the lead as a badge; the sample and a key underneath."""
     lead = 100 * (model - oom) / n
     who, colour = ("PI", MODEL_COLOR) if lead >= 0 else ("OoM", OOM_COLOR)
-    return (f"<div style='background:{PANEL};border-radius:10px;padding:9px 12px 8px'>"
-            f"<div style='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px'>"
-            f"<span style='font-size:0.8em;color:{ui.TEXT_2};white-space:nowrap'><b style='color:{ui.TEXT}'>Track record"
-            f"</b> · {events} past majors, {n}&nbsp;matches</span>"
-            f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-size:0.74em;"
-            f"font-weight:700;white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></div>"
-            f"<div style='font-size:0.8em'>{_bar_rows(n, model, oom, compact=True)}</div></div>")
+    pi, om = 100 * model / n, 100 * oom / n
+    bar = (f"<div style='position:relative;height:6px;border-radius:3px;background:{ui.GRID}'>"
+           f"<div style='width:{pi:.1f}%;height:100%;border-radius:3px;background:{MODEL_COLOR};opacity:0.8'></div>"
+           f"<div style='position:absolute;left:calc({om:.1f}% - 1px);top:-4px;width:3px;height:14px;border-radius:1px;"
+           f"background:{OOM_COLOR}'></div></div>")
+    key = (f"<span style='white-space:nowrap'><span style='display:inline-block;width:10px;height:5px;border-radius:2px;"
+           f"background:{MODEL_COLOR};vertical-align:middle'></span> PI {pi:.1f}&nbsp;%</span>"
+           f"<span style='white-space:nowrap'><span style='display:inline-block;width:3px;height:10px;border-radius:1px;"
+           f"background:{OOM_COLOR};vertical-align:middle'></span> OoM {om:.1f}&nbsp;%</span>")
+    return (f"<div style='display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:5px 12px;align-items:center;"
+            f"color:{ui.TEXT_2};font-size:0.78em'>"
+            f"<span style='white-space:nowrap'>{events} past majors</span>{bar}"
+            f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
+            f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span>"
+            f"<span style='white-space:nowrap;font-size:0.92em'>{n}&nbsp;matches</span>"
+            f"<div style='display:flex;flex-wrap:wrap;gap:2px 14px;font-size:0.92em'>{key}</div><span></span></div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
     """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
-    information, then the past majors as a tinted track-record panel; one line says what each favourite is."""
+    information, then below a line the past majors as one small bullet-bar row; one line says what each favourite is."""
     html = f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin-bottom:6px'>Whose favourite won more often</div>"
     has_event = bool(picks and picks[2] is not None)
     if has_event:
@@ -214,7 +220,7 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
         if has_event:
-            html += "<div style='height:12px'></div>"
+            html += f"<div style='border-top:1px solid {ui.GRID};margin:10px 0 9px'></div>"
         html += _overall_line(events, an, am, ao)
     elif not has_event:
         return ""
