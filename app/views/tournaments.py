@@ -188,7 +188,7 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
 
 def _overall_line(events: int, n: int, model: float, oom: float) -> str:
     """The past majors, secondary to this event: one small muted row with a single bullet bar (the PI share as the bar,
-    the OoM share as an orange tick on the same scale) and the lead as a badge; the sample and a key underneath."""
+    the OoM share as an orange tick on the same scale) and the lead as a badge; the sample and a key above it."""
     lead = 100 * (model - oom) / n
     who, colour = ("PI", MODEL_COLOR) if lead >= 0 else ("OoM", OOM_COLOR)
     pi, om = 100 * model / n, 100 * oom / n
@@ -200,13 +200,13 @@ def _overall_line(events: int, n: int, model: float, oom: float) -> str:
            f"background:{MODEL_COLOR};vertical-align:middle'></span> PI {pi:.1f}&nbsp;%</span>"
            f"<span style='white-space:nowrap'><span style='display:inline-block;width:3px;height:10px;border-radius:1px;"
            f"background:{OOM_COLOR};vertical-align:middle'></span> OoM {om:.1f}&nbsp;%</span>")
-    return (f"<div style='display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:5px 12px;align-items:center;"
+    return (f"<div style='display:grid;grid-template-columns:auto minmax(60px,1fr) auto;gap:6px 12px;align-items:center;"
             f"color:{ui.TEXT_2};font-size:0.78em'>"
-            f"<span style='white-space:nowrap'>{events} past majors</span>{bar}"
+            f"<span style='white-space:nowrap'>{events} past majors</span>"
+            f"<div style='display:flex;flex-wrap:wrap;gap:2px 14px;font-size:0.92em'>{key}</div><span></span>"
+            f"<span style='white-space:nowrap;font-size:0.92em'>{n}&nbsp;matches</span>{bar}"
             f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
-            f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span>"
-            f"<span style='white-space:nowrap;font-size:0.92em'>{n}&nbsp;matches</span>"
-            f"<div style='display:flex;flex-wrap:wrap;gap:2px 14px;font-size:0.92em'>{key}</div><span></span></div>")
+            f"white-space:nowrap'>{who} +{abs(lead):.1f} pts</span></div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> str:
@@ -220,7 +220,7 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int) -> st
     if all_picks and all_picks[2] is not None:
         an, am, ao = all_picks
         if has_event:
-            html += f"<div style='border-top:1px solid {ui.GRID};margin:10px 0 9px'></div>"
+            html += f"<div style='border-top:1px solid {ui.GRID};margin:14px 0 12px'></div>"
         html += _overall_line(events, an, am, ao)
     elif not has_event:
         return ""
