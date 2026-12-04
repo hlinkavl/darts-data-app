@@ -1,4 +1,4 @@
-"""PI Leaderboard and head-to-head calculator."""
+"""Rankings: the PI leaderboard and the head-to-head calculator, as two tabs."""
 
 import math
 from html import escape
@@ -175,7 +175,7 @@ def _h2h_stats(ra: pd.Series, rb: pd.Series, oom) -> str:
 
 
 def render() -> None:
-    st.title("📊 PI Leaderboard")
+    st.title("📊 Rankings")
     pi = data.current_pi()
     if pi.empty:
         st.warning("No Performance Index yet.")
@@ -196,43 +196,46 @@ def render() -> None:
     board["oom"] = board["prize_money_rank"].fillna(model_oom)
 
     names = pi["player_name"].tolist()
-    order = st.segmented_control("Rank by", list(ORDERS), default=next(iter(ORDERS)), key="lb_order") or next(iter(ORDERS))
-    pick = st.selectbox("Find a player", sorted(names), index=None, placeholder="Start typing a name…", key="lb_find")
-    first, second = ORDERS[order]
-    board = board.sort_values([first, second], na_position="last").reset_index(drop=True)
+    # Two tabs, as Predictions | Season calendar on the Tournament Overview
+    tab_lb, tab_h2h = st.tabs(["Leaderboard", "Head to head"])
+    with tab_lb:
+        order = st.segmented_control("Rank by", list(ORDERS), default=next(iter(ORDERS)), key="lb_order") or next(iter(ORDERS))
+        pick = st.selectbox("Find a player", sorted(names), index=None, placeholder="Start typing a name…", key="lb_find")
+        first, second = ORDERS[order]
+        board = board.sort_values([first, second], na_position="last").reset_index(drop=True)
 
-    # The top TOP_ROWS first, the rest one tap away; a searched player shows the whole list, scrolled to them.
-    show_all = st.session_state.get("lb_all", False) or bool(pick)
-    shown = board if show_all else board.head(TOP_ROWS)
-    scroll = bool(pick) and pick != st.session_state.get("lb_scrolled")
-    st.session_state["lb_scrolled"] = pick
-    photos = dict(zip(data.players()["player_key"], data.players()["image_file"]))
-    opened = ui.ranked_list(_board_html(shown, first, second, pick, photos), key="lb_list", scroll=scroll)
-    if opened:
-        _open_profile(opened)
-    if not pick:
-        ui.show_all_button("lb_all", "lb_list", len(board), TOP_ROWS)
-    st.markdown(_legend(since), unsafe_allow_html=True)
-    st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
+        # The top TOP_ROWS first, the rest one tap away; a searched player shows the whole list, scrolled to them.
+        show_all = st.session_state.get("lb_all", False) or bool(pick)
+        shown = board if show_all else board.head(TOP_ROWS)
+        scroll = bool(pick) and pick != st.session_state.get("lb_scrolled")
+        st.session_state["lb_scrolled"] = pick
+        photos = dict(zip(data.players()["player_key"], data.players()["image_file"]))
+        opened = ui.ranked_list(_board_html(shown, first, second, pick, photos), key="lb_list", scroll=scroll)
+        if opened:
+            _open_profile(opened)
+        if not pick:
+            ui.show_all_button("lb_all", "lb_list", len(board), TOP_ROWS)
+        st.markdown(_legend(since), unsafe_allow_html=True)
+        st.caption("Tap a player to open the profile." + (" Clear the search to see the top again." if pick else ""))
 
-    st.subheader("Head to head")
-    st.markdown(f"<div style='color:{ui.TEXT_2};margin:-8px 0 12px'>Pick <b style='color:{ui.TEXT}'>two players</b> "
-                f"and a <b style='color:{ui.TEXT}'>format</b>: the gap in PI becomes a chance to win.</div>",
-                unsafe_allow_html=True)
-    c1, c2, c3 = st.columns([3, 3, 3])
-    a = c1.selectbox("Player A", names, index=0, key="h2h_a")
-    b = c2.selectbox("Player B", names, index=min(1, len(names) - 1), key="h2h_b")
-    fmt = c3.selectbox("Format", list(FORMATS), key="h2h_format", filter_mode=None)
-    ra, rb = pi[pi["player_name"] == a].iloc[0], pi[pi["player_name"] == b].iloc[0]
-    first_to, unit = FORMATS[fmt]
-    official_rank = dict(zip(official["player_key"], official["prize_money_rank"]))
+    with tab_h2h:
+        st.markdown(f"<div style='color:{ui.TEXT_2};margin:-8px 0 12px'>Pick <b style='color:{ui.TEXT}'>two players</b> "
+                    f"and a <b style='color:{ui.TEXT}'>format</b>: the gap in PI becomes a chance to win.</div>",
+                    unsafe_allow_html=True)
+        c1, c2, c3 = st.columns([3, 3, 3])
+        a = c1.selectbox("Player A", names, index=0, key="h2h_a")
+        b = c2.selectbox("Player B", names, index=min(1, len(names) - 1), key="h2h_b")
+        fmt = c3.selectbox("Format", list(FORMATS), key="h2h_format", filter_mode=None)
+        ra, rb = pi[pi["player_name"] == a].iloc[0], pi[pi["player_name"] == b].iloc[0]
+        first_to, unit = FORMATS[fmt]
+        official_rank = dict(zip(official["player_key"], official["prize_money_rank"]))
 
-    def _oom(r) -> str:
-        rank = official_rank.get(r["player_key"])
-        return f"#{int(rank)}" if rank is not None and pd.notna(rank) else ui.oom_rank(r["oom_rank"])
+        def _oom(r) -> str:
+            rank = official_rank.get(r["player_key"])
+            return f"#{int(rank)}" if rank is not None and pd.notna(rank) else ui.oom_rank(r["oom_rank"])
 
-    p = ui.match_probability(ui.head_to_head(ra["pi"], rb["pi"]), first_to, unit)
-    photos = dict(zip(data.players()["player_key"], data.players()["image_file"]))
-    stats = _h2h_stats(ra, rb, _oom)
-    st.markdown(_h2h_card(ra, rb, p, fmt, photos, stats), unsafe_allow_html=True)
-    st.caption("Longer formats favour the stronger player: luck evens out over more legs.")
+        p = ui.match_probability(ui.head_to_head(ra["pi"], rb["pi"]), first_to, unit)
+        photos = dict(zip(data.players()["player_key"], data.players()["image_file"]))
+        stats = _h2h_stats(ra, rb, _oom)
+        st.markdown(_h2h_card(ra, rb, p, fmt, photos, stats), unsafe_allow_html=True)
+        st.caption("Longer formats favour the stronger player: luck evens out over more legs.")

@@ -31,7 +31,7 @@ _reload_changed(data, ui, refresh, admin, ask, leaderboard, methodology, player,
 PAGES = {
     "tournaments": st.Page(tournaments.render, title="Tournament Overview", icon="🏆", url_path="tournaments", default=True),
     "player": st.Page(player.render, title="Player Profile", icon="👤", url_path="player"),
-    "leaderboard": st.Page(leaderboard.render, title="PI Leaderboard", icon="📊", url_path="leaderboard"),
+    "leaderboard": st.Page(leaderboard.render, title="Rankings", icon="📊", url_path="leaderboard"),
     "ask": st.Page(ask.render, title="Ask the data", icon="🔎", url_path="ask"),
     "methodology": st.Page(methodology.render, title="Methodology", icon="📖", url_path="methodology"),
     "health": st.Page(admin.render, title="Data & Health", icon="⚙️", url_path="health"),
@@ -44,7 +44,7 @@ pages = st.navigation(list(PAGES.values()), position="top")
 st.markdown(ui.CSS, unsafe_allow_html=True)
 # On a phone Streamlit folds the top menu into the sidebar; a row of pills (phones only, ui.CSS) keeps the pages
 # one tap away.
-SHORT = {"tournaments": "🏆 Tournaments", "player": "👤 Player", "leaderboard": "📊 Leaderboard", "ask": "🔎 Ask",
+SHORT = {"tournaments": "🏆 Tournaments", "player": "👤 Player", "leaderboard": "📊 Rankings", "ask": "🔎 Ask",
          "methodology": "📖 Methodology", "health": "⚙️ Health"}
 current = next(k for k, p in PAGES.items() if p.url_path == pages.url_path)
 target = st.session_state.pop("nav_target", None)
