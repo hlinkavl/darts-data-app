@@ -165,23 +165,24 @@ def _disagreements(draw: pd.DataFrame) -> tuple[int, int, int] | None:
     return int(split.sum()), int((split & (pi_a == a_won)).sum()), int((split & (oom_a == a_won)).sum())
 
 
-OOM_PICK_HELP = "🧠 PI = Performance Index, our model · 🏅 OoM = Order of Merit ranking"
+OOM_PICK_HELP = ("<b style='color:#3987e5'>PI</b> = Performance Index, our model · "
+                 "<b style='color:#d95926'>OoM</b> = Order of Merit ranking")  # the colours of MODEL_COLOR, OOM_COLOR
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
 
 def _bar_rows(n: int, model: float, oom: float, compact: bool = False) -> str:
-    """Per side an emoji label, a bar of the share of its favourites that won and the share; the leader's bar in full
+    """Per side a label in its colour, a bar of the share of its favourites that won and the share; the leader's bar in full
     colour and its share bold green, the other muted. Full size also shows the picks right of all matches (37/63)."""
     rows = ""
-    for emoji, name, colour, hits, other in (("🧠", "PI", MODEL_COLOR, model, oom), ("🏅", "OoM", OOM_COLOR, oom, model)):
+    for name, colour, hits, other in (("PI", MODEL_COLOR, model, oom), ("OoM", OOM_COLOR, oom, model)):
         won = hits > other
         share = hits / n
         count = ("" if compact else f"<span style='color:{ui.TEXT_2};font-size:0.85em;font-variant-numeric:tabular-nums;"
                  f"white-space:nowrap'>{hits:g}/{n}</span>")
         rows += (f"<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) {'' if compact else 'auto '}auto;"
                  f"gap:8px;align-items:center;padding:{'2px' if compact else '4px'} 0'>"
-                 f"<span style='white-space:nowrap;color:{ui.TEXT if won else ui.TEXT_2};font-weight:{700 if won else 400}'>"
-                 f"{emoji} {name}</span>"
+                 f"<span style='white-space:nowrap;color:{colour};font-weight:{700 if won else 400};"
+                 f"opacity:{1 if won else 0.7}'>{name}</span>"
                  f"<div style='height:{5 if compact else 8}px;border-radius:3px;background:{ui.GRID};overflow:hidden'>"
                  f"<div style='width:{100 * share:.1f}%;height:100%;border-radius:3px;background:{colour};"
                  f"opacity:{1 if won else 0.45}'></div></div>" + count +
@@ -210,18 +211,22 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
     if not split or not split[0]:
         return head + f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{foot}</div>"
     k, pi_right, oom_right = split
+    pill_colour = MODEL_COLOR if who == "PI" else OOM_COLOR
+    lead_pill = (f"<span style='border:1px solid {pill_colour};color:{ui.TEXT};"
+                 f"border-radius:999px;padding:0 7px;margin-left:6px;font-weight:700;white-space:nowrap'>"
+                 f"{who} +{abs(lead):.1f}&nbsp;p.p. overall</span>")
 
     def score(v: int, lead_side: bool) -> str:
         return (f"<span style='font-size:1.7em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;"
                 f"color:{ui.TEXT if lead_side else ui.TEXT_2}'>{v}</span>")
     return (head + f"<div style='display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;"
             f"gap:12px;margin-top:8px'>"
-            f"<div style='text-align:right;font-weight:700;color:{MODEL_COLOR}'>🧠 PI</div>"
+            f"<div style='text-align:right;font-weight:700;color:{MODEL_COLOR}'>PI</div>"
             f"<div style='display:flex;align-items:baseline;gap:8px'>" + score(pi_right, pi_right > oom_right)
             + f"<span style='color:{ui.TEXT_2};font-size:1.1em'>:</span>" + score(oom_right, oom_right > pi_right)
-            + f"</div><div style='font-weight:700;color:{OOM_COLOR}'>OoM 🏅</div></div>"
+            + f"</div><div style='font-weight:700;color:{OOM_COLOR}'>OoM</div></div>"
             f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>winners picked in "
-            f"{k} of {n}&nbsp;matches</div>")
+            f"{k} of {n}&nbsp;matches " + lead_pill + "</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
