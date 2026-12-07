@@ -200,34 +200,33 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
 
 
 def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | None) -> str:
-    """The past majors, secondary to this event: the sample with the lead as a badge, then only the matches where the
-    two picked different favourites, as one split bar of who was right (the lead comes only from these)."""
+    """The past majors as a score, the same before and after an event: only the matches where the two backed different
+    players, how often each picked the winner (PI 32 : 16 OoM), then the sample and the overall lead in p.p."""
     lead = 100 * (model - oom) / n
-    who, colour = ("PI", MODEL_COLOR) if lead >= 0 else ("OoM", OOM_COLOR)
-    head = (f"<div style='display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;color:{ui.TEXT_2};font-size:0.8em'>"
-            f"<span>{events} past majors · {n}&nbsp;matches</span>"
-            f"<span style='border:1px solid {colour};color:{ui.TEXT};border-radius:999px;padding:0 7px;font-weight:700;"
-            f"white-space:nowrap'>{who} +{abs(lead):.1f} p.p.</span></div>")
+    who = "PI" if lead >= 0 else "OoM"
+    head = (f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.72em;font-weight:700;letter-spacing:.07em;"
+            f"text-transform:uppercase'>{events} past majors · when they backed different players</div>")
+    foot = f"{n}&nbsp;matches in all · {who} +{abs(lead):.1f}&nbsp;p.p. overall"
     if not split or not split[0]:
-        return head
+        return head + f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{foot}</div>"
     k, pi_right, oom_right = split
-    pi_lead, oom_lead = pi_right > oom_right, oom_right > pi_right
 
-    def label(text: str, lead_side: bool) -> str:
-        return (f"<span style='color:{ui.TEXT if lead_side else ui.TEXT_2};font-weight:{700 if lead_side else 400};"
-                f"white-space:nowrap'>{text}</span>")
-    return (head + f"<div style='color:{ui.TEXT_2};font-size:0.78em;margin:14px 0 7px'>They backed different players in "
-            f"<b style='color:{ui.TEXT}'>{k} matches</b>. Who picked the winner:</div>"
-            f"<div style='display:flex;gap:2px;height:5px;border-radius:3px;overflow:hidden'>"
-            f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};opacity:{0.85 if pi_lead else 0.45}'></div>"
-            f"<div style='flex:1;background:{OOM_COLOR};opacity:{0.85 if oom_lead else 0.45}'></div></div>"
-            f"<div style='display:flex;justify-content:space-between;font-size:0.78em;margin-top:6px'>"
-            + label(f"🧠 PI · {pi_right} matches", pi_lead) + label(f"{oom_right} matches · OoM 🏅", oom_lead) + "</div>")
+    def score(v: int, lead_side: bool) -> str:
+        return (f"<span style='font-size:1.7em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;"
+                f"color:{ui.TEXT if lead_side else ui.TEXT_2}'>{v}</span>")
+    return (head + f"<div style='display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;"
+            f"gap:12px;margin-top:8px'>"
+            f"<div style='text-align:right;font-weight:700;color:{MODEL_COLOR}'>🧠 PI</div>"
+            f"<div style='display:flex;align-items:baseline;gap:8px'>" + score(pi_right, pi_right > oom_right)
+            + f"<span style='color:{ui.TEXT_2};font-size:1.1em'>:</span>" + score(oom_right, oom_right > pi_right)
+            + f"</div><div style='font-weight:700;color:{OOM_COLOR}'>OoM 🏅</div></div>"
+            f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>winners picked in "
+            f"{k} matches · {foot}</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
     """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
-    information, then below a line the past majors (where the two disagreed, who was right); one line says what each
+    information, then below a line the past majors as a score (where the two disagreed, who picked the winner); one line says what each
     favourite is.
     No section label: the picks (10/15) and the sample (529 matches) say what the shares are."""
     html = ""
