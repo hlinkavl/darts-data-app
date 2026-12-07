@@ -211,22 +211,18 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
     if not split or not split[0]:
         return head + f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{foot}</div>"
     k, pi_right, oom_right = split
-    pill_colour = MODEL_COLOR if who == "PI" else OOM_COLOR
-    lead_pill = (f"<span style='border:1px solid {pill_colour};color:{ui.TEXT};"
-                 f"border-radius:999px;padding:0 7px;margin-left:6px;font-weight:700;white-space:nowrap'>"
-                 f"{who} +{abs(lead):.1f}&nbsp;p.p. overall</span>")
 
     def score(v: int, lead_side: bool) -> str:
-        return (f"<span style='font-size:1.7em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;"
+        return (f"<span style='font-size:1.25em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;"
                 f"color:{ui.TEXT if lead_side else ui.TEXT_2}'>{v}</span>")
     return (head + f"<div style='display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;"
             f"gap:12px;margin-top:8px'>"
             f"<div style='text-align:right;font-weight:700;color:{MODEL_COLOR}'>PI</div>"
             f"<div style='display:flex;align-items:baseline;gap:8px'>" + score(pi_right, pi_right > oom_right)
-            + f"<span style='color:{ui.TEXT_2};font-size:1.1em'>:</span>" + score(oom_right, oom_right > pi_right)
+            + f"<span style='color:{ui.TEXT_2}'>:</span>" + score(oom_right, oom_right > pi_right)
             + f"</div><div style='font-weight:700;color:{OOM_COLOR}'>OoM</div></div>"
             f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>winners picked in "
-            f"{k} of {n}&nbsp;matches " + lead_pill + "</div>")
+            f"{k} of {n}&nbsp;matches</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
