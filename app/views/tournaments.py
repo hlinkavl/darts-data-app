@@ -201,12 +201,12 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
 
 def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | None) -> str:
     """The past majors as a score, the same before and after an event: only the matches where the two backed different
-    players, how often each picked the winner (PI 32 : 16 OoM), then the sample and the overall lead in p.p."""
+    players, how often each picked the winner (PI 32 : 16 OoM), and in how many of all matches they disagreed."""
     lead = 100 * (model - oom) / n
     who = "PI" if lead >= 0 else "OoM"
     head = (f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.72em;font-weight:700;letter-spacing:.07em;"
-            f"text-transform:uppercase'>{events} past majors · when they backed different players</div>")
-    foot = f"{n}&nbsp;matches in all · {who} +{abs(lead):.1f}&nbsp;p.p. overall"
+            f"text-transform:uppercase'>{events} past majors · when they disagreed</div>")
+    foot = f"{n}&nbsp;matches · {who} +{abs(lead):.1f}&nbsp;p.p."  # only when there is no disagreement to show
     if not split or not split[0]:
         return head + f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{foot}</div>"
     k, pi_right, oom_right = split
@@ -221,7 +221,7 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
             + f"<span style='color:{ui.TEXT_2};font-size:1.1em'>:</span>" + score(oom_right, oom_right > pi_right)
             + f"</div><div style='font-weight:700;color:{OOM_COLOR}'>OoM 🏅</div></div>"
             f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>winners picked in "
-            f"{k} matches · {foot}</div>")
+            f"{k} of {n}&nbsp;matches</div>")
 
 
 def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
