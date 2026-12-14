@@ -262,7 +262,7 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     st.subheader(ev["name"])
     st.markdown(
-        f"<div class='tc-card' style='border:1px solid {ui.GRID};border-radius:12px;padding:14px 16px;margin-bottom:18px'>"
+        f"<div class='tc-card' style='border:1px solid {ui.GRID};border-radius:12px;padding:14px 16px;margin-bottom:30px'>"
         f"<div style='display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap'>"
         f"<span style='color:{DATE_COLOR};font-size:0.9em'>{escape(ev['dates'])}</span>"
         f"<span style='background:{bg};color:{fg};border-radius:999px;padding:2px 12px;font-size:0.8em;"
@@ -791,8 +791,7 @@ def render() -> None:
             draw = dm[(dm["wiki_title"] == ev["title"]) & (dm["mode"] == ev["mode"])]
             photos = _photos()
             # The model's card over the whole width, then the surprises, the chances, the draw and match by match.
-            _header(ev, pr, draw, cal)
-            ui.section_divider()
+            _header(ev, pr, draw, cal)  # its frame sets it apart: no divider before the next section
             if ev["mode"] == "backtest":
                 _beat_the_odds(pr, draw, photos)
             else:
