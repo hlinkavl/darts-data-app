@@ -219,10 +219,11 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}
 /* Match predictions: a label above the played matches and above those still to play. */
-.mc-group {{display:flex;align-items:center;gap:10px;margin:18px 0 10px;color:{TEXT_2};font-size:0.74em;
+.mc-group {{display:flex;align-items:center;gap:10px;margin:26px 0 12px;color:{TEXT};font-size:0.78em;
            font-weight:700;letter-spacing:.07em;text-transform:uppercase}}
+.mc-group span {{color:{TEXT_2};font-weight:600}}
 .mc-group:first-child {{margin-top:2px}}
-.mc-group::after {{content:'';flex:1;border-top:1px solid {GRID}}}
+.mc-group::after {{content:'';flex:1;border-top:1px solid #57564f}}
 /* The legend under the tournament card's comparison: a footer strip across the card's bottom. */
 .tc-foot {{margin:16px -16px -14px;padding:9px 16px;border-top:1px solid {GRID};background:#20201f;
           border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.72em}}

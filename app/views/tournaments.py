@@ -733,7 +733,7 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
             if not group:
                 continue
             if both:
-                html += (f"<div class='mc-group'>{title} · {len(group)}</div>")
+                html += f"<div class='mc-group'>{title}<span>{len(group)}</span></div>"
             html += f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in group)}</div>"
         st.markdown(html, unsafe_allow_html=True)
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar.")
