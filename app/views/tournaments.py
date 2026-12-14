@@ -196,60 +196,46 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
     """This event: a title with the number of matches, then the two bars at full size."""
     return (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:2px;"
             f"white-space:nowrap'><b style='color:{ui.TEXT};font-size:0.9em'>{title}</b>"
-            f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{n}&nbsp;matches</span></div>"
+            f"<span style='color:{ui.TEXT_2};font-size:0.78em'>favourite won · {n}&nbsp;matches</span></div>"
             f"<div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
 
 
-def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | None, live: bool = False) -> str:
-    """The past majors as a score, the same before and after an event: only the matches where the two backed different
-    players, how often each picked the winner (PI 32 : 16 OoM), and in how many of all matches they disagreed."""
-    lead = 100 * (model - oom) / n
-    who = "PI" if lead >= 0 else "OoM"
-    plus = " + this event" if live else ""  # a running event counts as its matches are played
-    head = (f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.72em;font-weight:700;letter-spacing:.07em;"
-            f"text-transform:uppercase'>{events} past majors{plus} · when they disagreed</div>")
-    foot = f"{n}&nbsp;matches · {who} +{abs(lead):.1f}&nbsp;p.p."  # only when there is no disagreement to show
+def _disagree_dots(events: int, split: tuple | None, live: bool = False) -> str:
+    """The matches where the model and the Order of Merit backed different players, one dot each: blue where the model
+    picked the winner, orange where the ranking did (13 past majors, plus a running event's played matches)."""
+    where = f"{events} past majors" + (" + this event" if live else "")
+    head = (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap'>"
+            f"<b style='color:{ui.TEXT};font-size:0.9em'>When they disagreed</b>"
+            f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{where}</span></div>")
     if not split or not split[0]:
-        return head + f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{foot}</div>"
+        return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
-
-    def score(v: int, lead_side: bool) -> str:
-        return (f"<span style='font-size:1.25em;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;"
-                f"color:{ui.TEXT if lead_side else ui.TEXT_2}'>{v}</span>")
-    return (head + f"<div style='display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;"
-            f"gap:12px;margin-top:8px'>"
-            f"<div style='text-align:right;font-weight:700;color:{MODEL_COLOR}'>PI</div>"
-            f"<div style='display:flex;align-items:baseline;gap:8px'>" + score(pi_right, pi_right > oom_right)
-            + f"<span style='color:{ui.TEXT_2}'>:</span>" + score(oom_right, oom_right > pi_right)
-            + f"</div><div style='font-weight:700;color:{OOM_COLOR}'>OoM</div></div>"
-            f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>winners picked in "
-            f"{k} of {n}&nbsp;matches</div>")
+    dots = "".join(f"<span style='background:{MODEL_COLOR if i < pi_right else OOM_COLOR}'></span>"
+                   for i in range(pi_right + oom_right))
+    return (head + f"<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:6px'>"
+            f"<span><b style='font-size:1.25em;color:{MODEL_COLOR}'>{pi_right}</b> "
+            f"<span style='font-size:0.78em;color:{ui.TEXT_2}'>PI right</span></span>"
+            f"<span><span style='font-size:0.78em;color:{ui.TEXT_2}'>OoM right</span> "
+            f"<b style='font-size:1.25em;color:{OOM_COLOR}'>{oom_right}</b></span></div>"
+            f"<div class='tc-dots'>{dots}</div>"
+            f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>1 dot = 1 match where they backed "
+            f"different players</div>")
 
 
-def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None,
-                live: bool = False) -> str:
-    """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
-    information, then below a line the past majors as a score (where the two disagreed, who picked the winner); one line says what each
-    favourite is.
-    No section label: the picks (10/15) and the sample (529 matches) say what the shares are."""
-    html = ""
+def _comparison(picks: tuple | None, split: tuple | None, events: int, live: bool = False) -> str:
+    """Whose pre-match favourites won: this event with bars (once matches are played) next to the matches where the
+    two disagreed as dots (13 past majors, plus a running event); one footer line says what PI and OoM are. On a
+    phone the two halves stack (ui.CSS .tc-split)."""
     has_event = bool(picks and picks[2] is not None)
-    if has_event:
-        n, model, oom = picks
-        html += _pick_card("This event", n, model, oom)
-    if all_picks and all_picks[2] is not None:
-        an, am, ao = all_picks
-        if has_event:
-            html += f"<div style='border-top:1px solid {ui.GRID};margin:14px 0 12px'></div>"
-        html += _overall_line(events, an, am, ao, split, live)
-    elif not has_event:
-        return ""
-    return html + f"<div class='tc-foot'>{OOM_PICK_HELP}</div>"  # a footer strip of the card (ui.CSS)
+    halves = ([_pick_card("This event", *picks)] if has_event else []) + [_disagree_dots(events, split, live)]
+    cls = "tc-split" if len(halves) == 2 else "tc-one"
+    return (f"<div class='{cls}'>" + "".join(f"<div>{h}</div>" for h in halves) + "</div>"
+            f"<div class='tc-foot'>{OOM_PICK_HELP}</div>")  # a footer strip of the card (ui.CSS)
 
 
 def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame) -> None:
-    """The event as a section title (level with Beat the odds / On the rise next to it), then a card: dates, status,
-    the champion (or stage, or start), and the model against the Order of Merit."""
+    """The event as a section title over the whole width, then a card as wide: dates, status, the champion (or stage,
+    or start), and the model against the Order of Merit."""
     mode = ev["mode"]
     if mode == "backtest":
         champion = _name(draw.loc[draw["round_order"] == draw["round_order"].max(), "winner"].iloc[0]) if len(draw) else None
@@ -273,7 +259,7 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         now_split = _disagreements(draw)
         if now_split and split:
             split = tuple(a + b for a, b in zip(split, now_split))
-    compare = _comparison(_picks(draw), past, bt["wiki_title"].nunique() if len(bt) else 0, split, live)
+    compare = _comparison(_picks(draw), split, bt["wiki_title"].nunique() if len(bt) else 0, live)
     k, v, sub = side
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     st.subheader(ev["name"])
@@ -287,8 +273,8 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         + (f"<span style='color:{ui.TEXT_2}'>{escape(k)}:</span> " if k else "") +
         f"<b style='color:{ui.TEXT}'>{escape(v)}</b>"
         + (f"<span style='color:{ui.TEXT_2}'> · {escape(sub)}</span>" if sub else "") + "</div>"
-        + (f"<div style='border-top:1px solid {ui.GRID};margin-top:12px;padding-top:12px'>{compare}</div>"
-           if compare else "") + "</div>",
+        + (f"<div style='border-top:1px solid {ui.GRID};margin-top:12px'>{compare}</div>" if compare else "")
+        + "</div>",
         unsafe_allow_html=True)
 
 
@@ -457,13 +443,14 @@ def _next_round(draw: pd.DataFrame, match) -> str:
 
 
 def _player_card(photos: dict, name: str, tag: str, main: str, main_color: str, detail: str) -> str:
-    """A card: photo, name with a tag, then the key number and a detail on one line (it wraps on a phone). Taller on a
-    desktop (ui.CSS .pc-card), where the column sits level with the tournament card."""
+    """A card: photo, name with a tag, then the key number and a detail on one line (it wraps on a phone); three in a
+    row on a desktop (ui.CSS .pc-grid)."""
     return (f"<div class='pc-card' style='display:flex;align-items:center;gap:10px;border:1px solid {ui.GRID};"
             f"border-radius:10px'>{_avatar(photos, name, 36)}<div style='min-width:0;line-height:1.35'>"
             f"<div><b>{escape(name)}</b> <span style='color:{ui.TEXT_2};font-size:0.82em'>{escape(tag)}</span></div>"
-            f"<div style='font-size:0.85em'><b style='color:{main_color}'>{main}</b>"
-            f"<span style='color:{ui.TEXT_2}'> · {detail}</span></div></div></div>")
+            f"<div style='font-size:0.85em;display:flex;flex-wrap:wrap;gap:0 10px'>"
+            f"<b style='color:{main_color};white-space:nowrap'>{main}</b>"
+            f"<span style='color:{ui.TEXT_2};white-space:nowrap'>{detail}</span></div></div></div>")
 
 
 def _on_the_rise(preds: pd.DataFrame, draw: pd.DataFrame, mode: str, photos: dict) -> None:
@@ -479,7 +466,7 @@ def _on_the_rise(preds: pd.DataFrame, draw: pd.DataFrame, mode: str, photos: dic
                                  f"{'▲' if r.pi_change >= 0 else '▼'} {r.pi_change:+.2f} PI in {RISING_MONTHS} months",
                                  ui.WIN if r.pi_change >= 0 else ui.LOSS,
                                  f"title chance {ui.pct(r.p_reach, 1)}") for r in rising.itertuples())
-    st.markdown(cards, unsafe_allow_html=True)
+    st.markdown(f"<div class='pc-grid'>{cards}</div>", unsafe_allow_html=True)
     st.caption(f"The biggest PI gains over the {RISING_MONTHS} months before the event.")
 
 
@@ -511,7 +498,7 @@ def _beat_the_odds(preds: pd.DataFrame, draw: pd.DataFrame, photos: dict) -> Non
                                  f"{ui.pct(r.p_here, 0 if r.p_here >= 0.1 else 1)} chance to get this far", ui.WIN,
                                  f"model's #{r.rank} favourite")
                     for r in best.itertuples())
-    st.markdown(cards, unsafe_allow_html=True)
+    st.markdown(f"<div class='pc-grid'>{cards}</div>", unsafe_allow_html=True)
     st.caption(f"Outsiders (not in the model's top {OUTSIDER_FAVOURITES}) who reached the quarter-finals or further.")
 
 
@@ -805,16 +792,13 @@ def render() -> None:
             dm = data.table("tournament_draw_matches")
             draw = dm[(dm["wiki_title"] == ev["title"]) & (dm["mode"] == ev["mode"])]
             photos = _photos()
-            # The model first: its card next to the surprises, the chances, then the draw and match by match.
-            card, side = st.columns(2, gap="large")
-            with card:
-                _header(ev, pr, draw, cal)
-            # The tournament card is taller once it also compares this event's picks: the side cards follow (ui.CSS).
-            with side, st.container(key="side_short" if ev["mode"] == "pre-tournament" else "side_full"):
-                if ev["mode"] == "backtest":
-                    _beat_the_odds(pr, draw, photos)
-                else:
-                    _on_the_rise(pr, draw, ev["mode"], photos)
+            # The model's card over the whole width, then the surprises, the chances, the draw and match by match.
+            _header(ev, pr, draw, cal)
+            ui.section_divider()
+            if ev["mode"] == "backtest":
+                _beat_the_odds(pr, draw, photos)
+            else:
+                _on_the_rise(pr, draw, ev["mode"], photos)
             ui.section_divider()
             _chance_lists(pr, ev["mode"], photos, f"{ev['title']}_{ev['mode']}")
             ui.section_divider()

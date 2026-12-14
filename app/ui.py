@@ -207,9 +207,15 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .st-key-howto {{max-width:760px}}
 .sec-div {{border:none;border-top:1px solid {GRID};margin:1.1rem 0 0.2rem}}
 @media (min-width: 641px) {{ .sec-div {{margin:2rem 0 0.6rem}} }}
-.pc-card {{padding:7px 10px;margin:6px 0}}
-@media (min-width: 641px) {{ .pc-card {{padding:15px 12px;margin:9px 0}} .pc-card:first-child {{margin-top:0}}
-  .st-key-side_short .pc-card {{padding:7px 12px}} }}
+.pc-grid {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:8px}}
+.pc-card {{padding:10px 12px}}
+/* The tournament card: this event and the disagreements side by side (stacked on a phone), one dot per match */
+.tc-split {{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.tc-split > div, .tc-one > div {{padding:14px 0}}
+.tc-split > div:first-child {{padding-right:22px;border-right:1px solid {GRID}}}
+.tc-split > div:last-child {{padding-left:22px}}
+.tc-dots {{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:4px;margin-top:6px;max-width:520px}}
+.tc-dots span {{aspect-ratio:1;border-radius:50%}}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
 .mc-grid-2 {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}}
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}
@@ -248,6 +254,11 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
   .mc-grid, .mc-grid-2 {{grid-template-columns:1fr}}
   .ph-card {{padding:14px !important}}
   .tc-card {{font-size:0.86rem;padding:12px 13px !important}}
+  .pc-grid {{grid-template-columns:1fr;gap:8px}}
+  .tc-split {{grid-template-columns:1fr}}
+  .tc-split > div:first-child {{padding-right:0;border-right:none;border-bottom:1px solid {GRID}}}
+  .tc-split > div:last-child {{padding-left:0}}
+  .tc-dots {{grid-template-columns:repeat(17,minmax(0,1fr))}}
   .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
   .mc-chips {{flex-wrap:nowrap !important;gap:6px !important}}
   .mc-chips span {{font-size:0.76em !important;padding:3px 9px !important;white-space:nowrap}}
