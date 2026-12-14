@@ -695,14 +695,11 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         shown = [m for m in shown if pick in (_name(m.player_a), _name(m.player_b))]
     days = sorted({pd.Timestamp(u.start_time).normalize() for m in shown
                    if (u := info.get(frozenset((_name(m.player_a), _name(m.player_b))))) is not None})
-    # The round's key facts as chips above the cards: when, the format, how far it is.
-    chips = ([f"🗓️ {', '.join(f'{d:%a %d %b}' for d in days)}"] if days else []) \
-        + ([f"🎯 First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else []) \
-        + [f"{icon.get(status[choice], '🔴' if ' of ' in status[choice] else '⏳')} {status[choice].capitalize()}"]
-    st.markdown("<div class='mc-chips' style='display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px'>" + "".join(
-        f"<span style='border:1px solid {ui.GRID};background:#262624;border-radius:999px;padding:4px 12px;"
-        f"color:{ui.TEXT};font-size:0.9em;font-weight:600'>{escape(c)}</span>" for c in chips) + "</div>",
-        unsafe_allow_html=True)
+    # The round's key facts as one quiet line (when, the format): how far it is, is in the round picker already.
+    facts = ([", ".join(f"{d:%a %d %b}" for d in days)] if days else []) \
+        + ([f"First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else [])
+    facts_html = (f"<div class='mc-facts' style='color:{ui.TEXT_2};font-size:0.88em;text-align:right'>"
+                  + " · ".join(escape(f) for f in facts) + "</div>") if facts else ""
     if shown:  # early rounds: narrow cards, three or more per row; the last rounds: two per row; phones: one
         grid = "mc-grid-2" if len(rnd) <= 4 else "mc-grid"
         # Two groups behind a switch (as Rank by on Rankings): the matches still to play, the next one first, and the
@@ -714,17 +711,23 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                        key=lambda m: (pd.Timestamp(start[id(m)]) if start[id(m)] is not None and pd.notna(start[id(m)])
                                       else pd.Timestamp.max, m.slot))
         group = open_ or played
+        # One row under the pickers: the switch on the left, the round's facts on the right (stacked on a phone).
+        c_view, c_facts = st.columns([3, 2], vertical_alignment="center")
         if open_ and played:
             counts = {"open": len(open_), "played": len(played)}
             names = {"open": "Still to play", "played": "Played"}
-            view = st.segmented_control("Matches", list(counts), default="open", label_visibility="collapsed",
-                                        format_func=lambda k: f"{names[k]} · {counts[k]}",
-                                        key=f"draw_view_{event_key}_{r.round_order}") or "open"
+            view = c_view.segmented_control("Matches", list(counts), default="open", label_visibility="collapsed",
+                                            format_func=lambda k: f"{names[k]} · {counts[k]}",
+                                            key=f"draw_view_{event_key}_{r.round_order}") or "open"
             group = open_ if view == "open" else played
+        if facts_html:
+            c_facts.markdown(facts_html, unsafe_allow_html=True)
         st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in group)}</div>",
                     unsafe_allow_html=True)
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar.")
     else:
+        if facts_html:
+            st.markdown(facts_html.replace("text-align:right", "text-align:left"), unsafe_allow_html=True)
         st.caption("The players of this round are not known yet; the road to the final below shows who is most likely.")
 
 
