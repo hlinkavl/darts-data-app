@@ -272,7 +272,8 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split > div:last-child {{padding-left:0}}
   .tc-dots {{grid-template-columns:repeat(17,minmax(0,1fr))}}
   .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
-  .mc-facts {{text-align:left !important;margin:-6px 0 6px}}
+  .mc-facts {{justify-content:flex-start !important;flex-wrap:nowrap !important;gap:6px !important;margin:-6px 0 6px}}
+  .mc-facts span {{font-size:0.78em !important;padding:3px 9px !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}

@@ -465,7 +465,6 @@ def _on_the_rise(preds: pd.DataFrame, draw: pd.DataFrame, mode: str, photos: dic
                                  ui.WIN if r.pi_change >= 0 else ui.LOSS,
                                  f"title chance {ui.pct(r.p_reach, 1)}") for r in rising.itertuples())
     st.markdown(f"<div class='pc-grid'>{cards}</div>", unsafe_allow_html=True)
-    st.caption(f"The biggest PI gains over the {RISING_MONTHS} months before the event.")
 
 
 def _beat_the_odds(preds: pd.DataFrame, draw: pd.DataFrame, photos: dict) -> None:
@@ -695,11 +694,13 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         shown = [m for m in shown if pick in (_name(m.player_a), _name(m.player_b))]
     days = sorted({pd.Timestamp(u.start_time).normalize() for m in shown
                    if (u := info.get(frozenset((_name(m.player_a), _name(m.player_b))))) is not None})
-    # The round's key facts as one quiet line (when, the format): how far it is, is in the round picker already.
-    facts = ([", ".join(f"{d:%a %d %b}" for d in days)] if days else []) \
-        + ([f"First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else [])
-    facts_html = (f"<div class='mc-facts' style='color:{ui.TEXT_2};font-size:0.88em;text-align:right'>"
-                  + " · ".join(escape(f) for f in facts) + "</div>") if facts else ""
+    # The round's key facts as bubbles (when, the format): how far it is, is in the round picker already.
+    facts = ([f"🗓️ {', '.join(f'{d:%a %d %b}' for d in days)}"] if days else []) \
+        + ([f"🎯 First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else [])
+    facts_html = ("<div class='mc-facts' style='display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px'>"
+                  + "".join(f"<span style='border:1px solid {ui.GRID};background:#262624;border-radius:999px;"
+                            f"padding:4px 12px;color:{ui.TEXT};font-size:0.9em;font-weight:600;white-space:nowrap'>"
+                            f"{escape(f)}</span>" for f in facts) + "</div>") if facts else ""
     if shown:  # early rounds: narrow cards, three or more per row; the last rounds: two per row; phones: one
         grid = "mc-grid-2" if len(rnd) <= 4 else "mc-grid"
         # Two groups behind a switch (as Rank by on Rankings): the matches still to play, the next one first, and the
@@ -727,7 +728,7 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar.")
     else:
         if facts_html:
-            st.markdown(facts_html.replace("text-align:right", "text-align:left"), unsafe_allow_html=True)
+            st.markdown(facts_html.replace("flex-end", "flex-start"), unsafe_allow_html=True)
         st.caption("The players of this round are not known yet; the road to the final below shows who is most likely.")
 
 
