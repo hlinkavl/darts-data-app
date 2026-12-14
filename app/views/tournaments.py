@@ -193,11 +193,9 @@ def _bar_rows(n: int, model: float, oom: float, compact: bool = False) -> str:
 
 
 def _pick_card(title: str, n: int, model: float, oom: float) -> str:
-    """This event: a title with the number of matches, then the two bars at full size."""
-    return (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:2px;"
-            f"white-space:nowrap'><b style='color:{ui.TEXT};font-size:0.9em'>{title}</b>"
-            f"<span style='color:{ui.TEXT_2};font-size:0.78em'>favourite won · {n}&nbsp;matches</span></div>"
-            f"<div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
+    """This event: a title, then the two bars at full size (the number of matches is in 10/12)."""
+    return (f"<div style='margin-bottom:2px;white-space:nowrap'><b style='color:{ui.TEXT};font-size:0.9em'>{title}</b>"
+            f"</div><div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
 
 
 def _disagree_dots(events: int, split: tuple | None, live: bool = False) -> str:
