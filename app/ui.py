@@ -219,10 +219,10 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}
 /* Match predictions: a label above the played matches and above those still to play. */
-.mc-group {{display:flex;align-items:center;gap:10px;margin:26px 0 12px;color:{TEXT};font-size:0.78em;
+.mc-group {{display:flex;align-items:center;gap:10px;margin:40px 0 14px;color:{TEXT};font-size:0.78em;
            font-weight:700;letter-spacing:.07em;text-transform:uppercase}}
 .mc-group span {{color:{TEXT_2};font-weight:600}}
-.mc-group:first-child {{margin-top:2px}}
+.mc-group:first-child {{margin-top:22px}}
 .mc-group::after {{content:'';flex:1;border-top:1px solid #57564f}}
 /* The legend under the tournament card's comparison: a footer strip across the card's bottom. */
 .tc-foot {{margin:16px -16px -14px;padding:9px 16px;border-top:1px solid {GRID};background:#20201f;
@@ -257,6 +257,7 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
   .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
   .mc-chips {{flex-wrap:nowrap !important;gap:6px !important}}
   .mc-chips span {{font-size:0.76em !important;padding:3px 9px !important;white-space:nowrap}}
+  .mc-group {{margin:30px 0 12px}} .mc-group:first-child {{margin-top:16px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
