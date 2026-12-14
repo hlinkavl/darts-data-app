@@ -225,7 +225,7 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}
 /* Switches (st.segmented_control: Rank by, Still to play / Played): one grey track, the options muted, the chosen
-   one a lighter tile; no red outline. */
+   one a blue tile in bold; no red outline. */
 [role="radiogroup"]:has(> button[data-variant="segmented_control"]) {{display:inline-flex;gap:2px;padding:3px;
   background:#232322;border:1px solid {GRID};border-radius:10px}}
 button[data-variant="segmented_control"] {{border:none !important;border-radius:7px !important;margin:0 !important;
@@ -233,8 +233,9 @@ button[data-variant="segmented_control"] {{border:none !important;border-radius:
   padding:0 14px !important}}
 button[data-variant="segmented_control"] p {{color:inherit !important;font-weight:600;font-size:0.9rem}}
 button[data-variant="segmented_control"]:hover {{background:#2c2c2a !important;color:{TEXT} !important}}
-button[data-variant="segmented_control"][data-selected="true"] {{background:#3d3d39 !important;color:{TEXT} !important;
-  box-shadow:0 1px 2px rgba(0,0,0,.45) !important}}
+button[data-variant="segmented_control"][data-selected="true"] {{background:{SERIES[0]}40 !important;color:{TEXT} !important;
+  box-shadow:inset 0 0 0 1px {SERIES[0]}99 !important}}
+button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:700}}
 /* The legend under the tournament card's comparison: a footer strip across the card's bottom. */
 .tc-foot {{margin:16px -16px -14px;padding:9px 16px;border-top:1px solid {GRID};background:#20201f;
           border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.72em}}
