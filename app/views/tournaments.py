@@ -200,13 +200,14 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
             f"<div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
 
 
-def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | None) -> str:
+def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | None, live: bool = False) -> str:
     """The past majors as a score, the same before and after an event: only the matches where the two backed different
     players, how often each picked the winner (PI 32 : 16 OoM), and in how many of all matches they disagreed."""
     lead = 100 * (model - oom) / n
     who = "PI" if lead >= 0 else "OoM"
+    plus = " + this event" if live else ""  # a running event counts as its matches are played
     head = (f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.72em;font-weight:700;letter-spacing:.07em;"
-            f"text-transform:uppercase'>{events} past majors · when they disagreed</div>")
+            f"text-transform:uppercase'>{events} past majors{plus} · when they disagreed</div>")
     foot = f"{n}&nbsp;matches · {who} +{abs(lead):.1f}&nbsp;p.p."  # only when there is no disagreement to show
     if not split or not split[0]:
         return head + f"<div style='text-align:center;color:{ui.TEXT_2};font-size:0.8em;margin-top:6px'>{foot}</div>"
@@ -225,7 +226,8 @@ def _overall_line(events: int, n: int, model: float, oom: float, split: tuple | 
             f"{k} of {n}&nbsp;matches</div>")
 
 
-def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None) -> str:
+def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split: tuple | None = None,
+                live: bool = False) -> str:
     """Whose pre-match favourites won more often: this event with bars (once matches are played) as the main
     information, then below a line the past majors as a score (where the two disagreed, who picked the winner); one line says what each
     favourite is.
@@ -239,7 +241,7 @@ def _comparison(picks: tuple | None, all_picks: tuple | None, events: int, split
         an, am, ao = all_picks
         if has_event:
             html += f"<div style='border-top:1px solid {ui.GRID};margin:14px 0 12px'></div>"
-        html += _overall_line(events, an, am, ao, split)
+        html += _overall_line(events, an, am, ao, split, live)
     elif not has_event:
         return ""
     return html + f"<div class='tc-foot'>{OOM_PICK_HELP}</div>"  # a footer strip of the card (ui.CSS)
@@ -263,8 +265,15 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
                 if len(winners) else ("", _starts(ev), ""))
     all_bt = data.table("tournament_draw_matches")
     bt = all_bt[all_bt["mode"] == "backtest"] if len(all_bt) else all_bt
-    compare = _comparison(_picks(draw), _picks(bt) if len(bt) else None, bt["wiki_title"].nunique() if len(bt) else 0,
-                          _disagreements(bt) if len(bt) else None)
+    past, split = (_picks(bt), _disagreements(bt)) if len(bt) else (None, None)
+    now = _picks(draw) if mode == "live" else None
+    live = bool(past and past[2] is not None and now and now[2] is not None)
+    if live:  # the running event's played matches count too, as they come in
+        past = tuple(a + b for a, b in zip(past, now))
+        now_split = _disagreements(draw)
+        if now_split and split:
+            split = tuple(a + b for a, b in zip(split, now_split))
+    compare = _comparison(_picks(draw), past, bt["wiki_title"].nunique() if len(bt) else 0, split, live)
     k, v, sub = side
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     st.subheader(ev["name"])
@@ -687,11 +696,17 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
               for r, x in zip(rounds.itertuples(), status)]
     # Open on the earliest round still to finish (the lowest one in the list); a finished event on the final.
     current = max((i for i, x in enumerate(status) if x == "next" or " of " in x), default=0)
-    choice = st.selectbox("Round", range(len(labels)), index=current, format_func=lambda i: labels[i], filter_mode=None,
-                          key=f"draw_round_{event_key}")  # own default per event
+    c_round, c_player = st.columns([3, 2])
+    choice = c_round.selectbox("Round", range(len(labels)), index=current, format_func=lambda i: labels[i],
+                               filter_mode=None, key=f"draw_round_{event_key}")  # own default per event
     rnd = matches[matches["round_order"] == rounds["round_order"].iloc[choice]].sort_values("slot")
     r = rounds.iloc[choice]
     shown = [m for m in rnd.itertuples() if _name(m.player_a) and _name(m.player_b)]
+    names = sorted({_name(x) for m in shown for x in (m.player_a, m.player_b)})
+    pick = c_player.selectbox("Player", names, index=None, placeholder="All players",
+                              key=f"draw_player_{event_key}_{r.round_order}")
+    if pick:
+        shown = [m for m in shown if pick in (_name(m.player_a), _name(m.player_b))]
     days = sorted({pd.Timestamp(u.start_time).normalize() for m in shown
                    if (u := info.get(frozenset((_name(m.player_a), _name(m.player_b))))) is not None})
     # The round's key facts as chips above the cards: when, the format, how far it is.
@@ -704,8 +719,22 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         unsafe_allow_html=True)
     if shown:  # early rounds: narrow cards, three or more per row; the last rounds: two per row; phones: one
         grid = "mc-grid-2" if len(rnd) <= 4 else "mc-grid"
-        st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in shown)}</div>",
-                    unsafe_allow_html=True)
+        # Played first, then (under a label) the matches still to play, the next one first.
+        played = [m for m in shown if _known(pd.Series([m.winner])).iloc[0]]
+        start = {id(m): getattr(info.get(frozenset((_name(m.player_a), _name(m.player_b)))), "start_time", None)
+                 for m in shown}
+        open_ = sorted((m for m in shown if m not in played),
+                       key=lambda m: (pd.Timestamp(start[id(m)]) if start[id(m)] is not None and pd.notna(start[id(m)])
+                                      else pd.Timestamp.max, m.slot))
+        both = bool(played) and bool(open_)
+        html = ""
+        for title, group in (("Played", played), ("Still to play", open_)):
+            if not group:
+                continue
+            if both:
+                html += (f"<div class='mc-group'>{title} · {len(group)}</div>")
+            html += f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in group)}</div>"
+        st.markdown(html, unsafe_allow_html=True)
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar.")
     else:
         st.caption("The players of this round are not known yet; the road to the final below shows who is most likely.")
