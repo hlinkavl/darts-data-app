@@ -720,22 +720,24 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         unsafe_allow_html=True)
     if shown:  # early rounds: narrow cards, three or more per row; the last rounds: two per row; phones: one
         grid = "mc-grid-2" if len(rnd) <= 4 else "mc-grid"
-        # Played first, then (under a label) the matches still to play, the next one first.
+        # Two groups behind a switch (as Rank by on Rankings): the matches still to play, the next one first, and the
+        # played ones; it opens on the matches still to play while there are any.
         played = [m for m in shown if _known(pd.Series([m.winner])).iloc[0]]
         start = {id(m): getattr(info.get(frozenset((_name(m.player_a), _name(m.player_b)))), "start_time", None)
                  for m in shown}
         open_ = sorted((m for m in shown if m not in played),
                        key=lambda m: (pd.Timestamp(start[id(m)]) if start[id(m)] is not None and pd.notna(start[id(m)])
                                       else pd.Timestamp.max, m.slot))
-        both = bool(played) and bool(open_)
-        html = ""
-        for title, group in (("Played", played), ("Still to play", open_)):
-            if not group:
-                continue
-            if both:
-                html += f"<div class='mc-group'>{title}<span>{len(group)}</span></div>"
-            html += f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in group)}</div>"
-        st.markdown(html, unsafe_allow_html=True)
+        group = open_ or played
+        if open_ and played:
+            counts = {"open": len(open_), "played": len(played)}
+            names = {"open": "Still to play", "played": "Played"}
+            view = st.segmented_control("Matches", list(counts), default="open", label_visibility="collapsed",
+                                        format_func=lambda k: f"{names[k]} · {counts[k]}",
+                                        key=f"draw_view_{event_key}_{r.round_order}") or "open"
+            group = open_ if view == "open" else played
+        st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in group)}</div>",
+                    unsafe_allow_html=True)
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar.")
     else:
         st.caption("The players of this round are not known yet; the road to the final below shows who is most likely.")
