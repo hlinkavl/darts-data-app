@@ -703,7 +703,8 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
     r = rounds.iloc[choice]
     shown = [m for m in rnd.itertuples() if _name(m.player_a) and _name(m.player_b)]
     names = sorted({_name(x) for m in shown for x in (m.player_a, m.player_b)})
-    pick = c_player.selectbox("Player", names, index=None, placeholder="All players",
+    # as the Player Profile picker: suggestions only after the first letter (ui.CSS), a pick on the first click
+    pick = c_player.selectbox("Player", names, index=None, placeholder="Type a name…",
                               key=f"draw_player_{event_key}_{r.round_order}")
     if pick:
         shown = [m for m in shown if pick in (_name(m.player_a), _name(m.player_b))]
@@ -713,7 +714,7 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
     chips = ([f"🗓️ {', '.join(f'{d:%a %d %b}' for d in days)}"] if days else []) \
         + ([f"🎯 First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else []) \
         + [f"{icon.get(status[choice], '🔴' if ' of ' in status[choice] else '⏳')} {status[choice].capitalize()}"]
-    st.markdown("<div style='display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px'>" + "".join(
+    st.markdown("<div class='mc-chips' style='display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 12px'>" + "".join(
         f"<span style='border:1px solid {ui.GRID};background:#262624;border-radius:999px;padding:4px 12px;"
         f"color:{ui.TEXT};font-size:0.9em;font-weight:600'>{escape(c)}</span>" for c in chips) + "</div>",
         unsafe_allow_html=True)

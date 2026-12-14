@@ -194,7 +194,9 @@ CSS = f"""
 /* Player pickers: Streamlit opens the full list on the first touch (before the input is focused); show suggestions
    only after the first letter: the list is hidden while this picker is open with an empty input. */
 body:has(.st-key-player input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"],
-body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"] {{display:none !important}}
+body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"],
+body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"]
+{{display:none !important}}
 
 /* The tournament picker: a clear control, set apart from the first section below it */
 .st-key-event label p {{font-size:0.74rem;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:{TEXT_2}}}
@@ -252,6 +254,8 @@ body:has(.st-key-lb_find input[aria-expanded="true"][value=""]) [data-testid="st
   .ph-card {{padding:14px !important}}
   .tc-card {{font-size:0.86rem;padding:12px 13px !important}}
   .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
+  .mc-chips {{flex-wrap:nowrap !important;gap:6px !important}}
+  .mc-chips span {{font-size:0.76em !important;padding:3px 9px !important;white-space:nowrap}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
