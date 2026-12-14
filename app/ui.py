@@ -191,6 +191,7 @@ CSS = f"""
 .side-card .note {{color:{TEXT_2};font-size:0.78em;margin-top:8px;line-height:1.45}}
 .side-credits {{color:{TEXT_2};font-size:0.72em;line-height:1.5;margin-top:14px;opacity:0.85}}
 .st-key-mobile_nav_row {{display:none}}
+.st-key-js_helpers {{display:none}}
 /* Player pickers: Streamlit opens the full list on the first touch (before the input is focused); show suggestions
    only after the first letter: the list is hidden while this picker is open with an empty input. */
 body:has(.st-key-player input[aria-expanded="true"][value=""]) [data-testid="stSelectboxVirtualDropdown"],
@@ -272,8 +273,7 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split > div:last-child {{padding-left:0}}
   .tc-dots {{grid-template-columns:repeat(17,minmax(0,1fr))}}
   .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
-  .mc-facts {{justify-content:flex-start !important;flex-wrap:nowrap !important;gap:6px !important;margin:-6px 0 6px}}
-  .mc-facts span {{font-size:0.78em !important;padding:3px 9px !important}}
+  .mc-facts {{justify-content:flex-start !important;gap:4px 16px !important;margin:-4px 0 8px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
@@ -450,6 +450,35 @@ export default function(component) {
   });
 }
 """
+# Dropdowns (st.selectbox): a second click in an open field closes it again (Streamlit only closes it on the arrow).
+# Installed once per browser tab; mounted from app.py in a hidden container.
+SELECT_TOGGLE_JS = """
+export default function() {
+  if (window.__dartsSelectToggle) return;
+  window.__dartsSelectToggle = true;
+  document.addEventListener('pointerdown', (e) => {
+    const group = e.target.closest('[data-testid="stSelectbox"] [role="group"]');
+    if (!group || e.target.closest('button')) return;  // the arrow already toggles
+    const input = group.querySelector('input[role="combobox"]');
+    if (input && input.getAttribute('aria-expanded') === 'true') {
+      e.preventDefault();
+      e.stopPropagation();
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+      input.blur();
+    }
+  }, true);
+}
+"""
+_select_toggle = None
+
+
+def select_toggle() -> None:
+    global _select_toggle
+    if _select_toggle is None:
+        _select_toggle = component("select_toggle", js=SELECT_TOGGLE_JS)
+    _select_toggle(key="select_toggle")
+
+
 _html_block = None
 
 

@@ -42,6 +42,8 @@ st.session_state["pages"] = PAGES  # lets a page switch to another one (st.switc
 pages = st.navigation(list(PAGES.values()), position="top")
 
 st.markdown(ui.CSS, unsafe_allow_html=True)
+with st.container(key="js_helpers"):  # page-wide behaviour, nothing shown (ui.CSS hides it)
+    ui.select_toggle()
 # On a phone Streamlit folds the top menu into the sidebar; a row of pills (phones only, ui.CSS) keeps the pages
 # one tap away.
 SHORT = {"tournaments": "🏆 Tournaments", "player": "👤 Player", "leaderboard": "📊 Rankings", "ask": "🔎 Ask",

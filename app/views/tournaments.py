@@ -694,12 +694,11 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         shown = [m for m in shown if pick in (_name(m.player_a), _name(m.player_b))]
     days = sorted({pd.Timestamp(u.start_time).normalize() for m in shown
                    if (u := info.get(frozenset((_name(m.player_a), _name(m.player_b))))) is not None})
-    # The round's key facts as bubbles (when, the format): how far it is, is in the round picker already.
+    # The round's key facts with an icon each (when, the format): how far it is, is in the round picker already.
     facts = ([f"🗓️ {', '.join(f'{d:%a %d %b}' for d in days)}"] if days else []) \
         + ([f"🎯 First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else [])
-    facts_html = ("<div class='mc-facts' style='display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px'>"
-                  + "".join(f"<span style='border:1px solid {ui.GRID};background:#262624;border-radius:999px;"
-                            f"padding:4px 12px;color:{ui.TEXT};font-size:0.9em;font-weight:600;white-space:nowrap'>"
+    facts_html = ("<div class='mc-facts' style='display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 18px'>"
+                  + "".join(f"<span style='color:{ui.TEXT};font-size:0.9em;font-weight:600;white-space:nowrap'>"
                             f"{escape(f)}</span>" for f in facts) + "</div>") if facts else ""
     if shown:  # early rounds: narrow cards, three or more per row; the last rounds: two per row; phones: one
         grid = "mc-grid-2" if len(rnd) <= 4 else "mc-grid"
