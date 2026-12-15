@@ -215,11 +215,12 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .tc-split > div, .tc-one > div {{padding:14px 0}}
 .tc-split > div:first-child {{padding-right:22px;border-right:1px solid {GRID}}}
 .tc-split > div:last-child {{padding-left:22px}}
-.tc-cols {{display:grid;gap:5px;align-items:end;height:112px;margin-top:10px;border-bottom:1px solid {GRID};
-           padding-bottom:3px}}
-.tc-col {{display:flex;flex-direction:column-reverse;align-items:center;gap:2px}}
-.tc-col span {{width:100%;max-width:16px;border-radius:2px}}
-.tc-lbl {{display:grid;gap:5px;margin-top:4px;color:{TEXT_2};font-size:0.62em;line-height:1.15;text-align:center}}
+.tc-split-row {{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid {GRID}66;font-size:0.86em;line-height:1.35}}
+.tc-split-row .tag {{flex:none;min-width:4.6em;text-align:center;border-radius:999px;padding:1px 6px;font-size:0.76em;font-weight:700}}
+.tc-split-row .sub {{color:{TEXT_2};font-size:0.86em;margin-top:1px}}
+.tc-split-row[data-open] {{cursor:pointer;border-radius:6px;margin:0 -6px;padding-left:6px;padding-right:6px}}
+.tc-split-row[data-open]:hover {{background:#242423}}
+.tc-split-row .go {{margin-left:auto;align-self:center;color:{TEXT_2};font-size:1.2em;padding-left:6px}}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
 .mc-grid-2 {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}}
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}
@@ -241,8 +242,10 @@ button[data-variant="segmented_control"][data-selected="true"] {{background:{SER
   box-shadow:inset 0 0 0 1px {SERIES[0]}99 !important}}
 button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:700}}
 /* The legend under the tournament card's comparison: a footer strip across the card's bottom. */
-.tc-foot {{margin:16px -16px -14px;padding:9px 16px;border-top:1px solid {GRID};background:#20201f;
-          border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.72em}}
+.tc-foot {{margin:0 -16px -14px;padding:10px 16px;border-top:1px solid {GRID};background:#20201f;
+          border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.76em;display:flex;flex-wrap:wrap;gap:6px 22px}}
+.tc-foot span {{display:inline-flex;align-items:center;gap:7px}}
+.tc-foot .k {{border-radius:4px;padding:0 6px;font-weight:700}}
 /* Tabs (Tournament Overview, Rankings): bigger, bolder labels, a clear red underline on the open tab, a visible
    baseline and room before the tab's content. */
 [data-testid="stTabs"] [role="tablist"] {{gap:28px}}
@@ -274,8 +277,7 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split {{grid-template-columns:1fr}}
   .tc-split > div:first-child {{padding-right:0;border-right:none;border-bottom:1px solid {GRID}}}
   .tc-split > div:last-child {{padding-left:0}}
-  .tc-cols, .tc-lbl {{gap:3px}}
-  .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
+  .tc-foot {{margin:0 -13px -12px;padding:9px 13px;gap:4px 16px}}
   .mc-facts {{justify-content:flex-start !important;gap:4px 16px !important;margin:-4px 0 8px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
@@ -480,6 +482,34 @@ def select_toggle() -> None:
     if _select_toggle is None:
         _select_toggle = component("select_toggle", js=SELECT_TOGGLE_JS)
     _select_toggle(key="select_toggle")
+
+
+# A block of the page's own HTML (global CSS applies) whose [data-open] elements are clickable: the click comes back
+# to Python as the element's value (as a ranked list's rows). scroll: bring the block into view (a deep link's target).
+CLICK_HTML_JS = """
+export default function(component) {
+  const { data, setTriggerValue, parentElement } = component;
+  let root = parentElement.querySelector('.ch-root');
+  if (!root) { root = document.createElement('div'); root.className = 'ch-root'; parentElement.appendChild(root); }
+  root.innerHTML = data.html;
+  root.querySelectorAll('[data-open]').forEach((el) => {
+    el.onclick = () => setTriggerValue('open', el.dataset.open);
+  });
+  if (data.scroll) {
+    root.style.scrollMarginTop = '120px';
+    setTimeout(() => root.scrollIntoView({ block: 'start', behavior: 'smooth' }), 150);
+  }
+}
+"""
+_click_html = None
+
+
+def clickable_html(html: str, key: str, scroll: bool = False) -> str | None:
+    """Mount HTML whose [data-open] elements report a click: returns the clicked element's value in this run."""
+    global _click_html
+    if _click_html is None:
+        _click_html = component("click_html", js=CLICK_HTML_JS, isolate_styles=False)
+    return _click_html(data={"html": html, "scroll": scroll}, key=key, on_open_change=lambda: None).open
 
 
 _html_block = None
