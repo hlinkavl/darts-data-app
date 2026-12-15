@@ -1,5 +1,6 @@
 """Tournament Overview: title chances, the draw as a bracket, match details, players to watch, season, upcoming."""
 
+import re
 from html import escape
 
 import pandas as pd
@@ -198,9 +199,24 @@ def _pick_card(title: str, n: int, model: float, oom: float) -> str:
             f"</div><div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
 
 
-def _disagree_dots(events: int, split: tuple | None, live: bool = False) -> str:
-    """The matches where the model and the Order of Merit backed different players, one dot each: blue where the model
-    picked the winner, orange where the ranking did (13 past majors, plus a running event's played matches)."""
+FORM_MAJORS = 14  # columns under the total: the latest majors only (the total counts them all)
+SHORT_MAJOR = [("World Darts Championship", "WC"), ("World Matchplay", "WM"), ("World Series", "WS"),
+               ("World Grand Prix", "WGP"), ("European Championship", "EC"), ("Grand Slam", "GS"),
+               ("Players Championship Finals", "PCF"), ("UK Open", "UKO"), ("Masters", "MAS"),
+               ("Premier League", "PL"), ("World Cup", "WCP")]
+
+
+def _short_major(title: str) -> tuple[str, str]:
+    """A column label in two lines: the event's short name and the edition's year (WC / 26)."""
+    abbr = next((a for k, a in SHORT_MAJOR if k in title), "".join(w[0] for w in title.split()[1:4]).upper())
+    year = re.search(r"(\d{4})", title)
+    return abbr, (year.group(1)[2:] if year else "")
+
+
+def _disagree_panel(events: int, split: tuple | None, form: list, live: bool = False) -> str:
+    """The matches where the model and the Order of Merit backed different players: the total over all majors, then
+    one column per major (the latest FORM_MAJORS), one block per such match, blue where the model picked the
+    winner, orange where the ranking did; a running event's column is labelled "now"."""
     where = f"{events} past majors" + (" + this event" if live else "")
     head = (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap'>"
             f"<b style='color:{ui.TEXT};font-size:0.9em'>When they disagreed</b>"
@@ -208,24 +224,38 @@ def _disagree_dots(events: int, split: tuple | None, live: bool = False) -> str:
     if not split or not split[0]:
         return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
-    dots = "".join(f"<span style='background:{MODEL_COLOR if i < pi_right else OOM_COLOR}'></span>"
-                   for i in range(pi_right + oom_right))
-    return (head + f"<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:6px'>"
+    html = (head + f"<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:6px'>"
             f"<span><b style='font-size:1.25em;color:{MODEL_COLOR}'>{pi_right}</b> "
             f"<span style='font-size:0.78em;color:{ui.TEXT_2}'>PI right</span></span>"
             f"<span><span style='font-size:0.78em;color:{ui.TEXT_2}'>OoM right</span> "
-            f"<b style='font-size:1.25em;color:{OOM_COLOR}'>{oom_right}</b></span></div>"
-            f"<div class='tc-dots'>{dots}</div>"
-            f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>1 dot = 1 match where they backed "
-            f"different players</div>")
+            f"<b style='font-size:1.25em;color:{OOM_COLOR}'>{oom_right}</b></span></div>")
+    shown = form[-FORM_MAJORS:]
+    if shown:
+        tallest = max(f["pi"] + f["oom"] for f in shown) or 1
+        block = max(3, min(8, 104 // tallest - 2))  # every column fits the same height, however many matches
+        cols, labels = "", ""
+        for f in shown:
+            cells = ([MODEL_COLOR] * f["pi"]) + ([OOM_COLOR] * f["oom"])  # blue at the bottom (column-reverse)
+            cols += "<div class='tc-col'>" + "".join(
+                f"<span style='height:{block}px;background:{c}'></span>" for c in cells) + "</div>"
+            abbr, year = f["label"]
+            year_txt = f"<b style='color:{MODEL_COLOR}'>now</b>" if f["live"] else year
+            labels += f"<span>{abbr}<br>{year_txt}</span>"
+        grid = f"grid-template-columns:repeat({len(shown)},minmax(0,1fr))"
+        html += (f"<div class='tc-cols' style='{grid}'>{cols}</div>"
+                 f"<div class='tc-lbl' style='{grid}'>{labels}</div>")
+    latest = f" · the latest {len(shown)} majors" if len(form) > len(shown) else ""
+    return html + (f"<div style='color:{ui.TEXT_2};font-size:0.72em;margin-top:6px'>1 block = 1 match where they "
+                   f"backed different players{latest}</div>")
 
 
-def _comparison(picks: tuple | None, split: tuple | None, events: int, live: bool = False) -> str:
+def _comparison(picks: tuple | None, split: tuple | None, events: int, live: bool = False,
+                form: list | None = None) -> str:
     """Whose pre-match favourites won: this event with bars (once matches are played) next to the matches where the
-    two disagreed as dots (13 past majors, plus a running event); one footer line says what PI and OoM are. On a
+    two disagreed as a total and a column per major (plus a running event); one footer line says what PI and OoM are. On a
     phone the two halves stack (ui.CSS .tc-split)."""
     has_event = bool(picks and picks[2] is not None)
-    halves = ([_pick_card("This event", *picks)] if has_event else []) + [_disagree_dots(events, split, live)]
+    halves = ([_pick_card("This event", *picks)] if has_event else []) + [_disagree_panel(events, split, form or [], live)]
     cls = "tc-split" if len(halves) == 2 else "tc-one"
     return (f"<div class='{cls}'>" + "".join(f"<div>{h}</div>" for h in halves) + "</div>"
             f"<div class='tc-foot'>{OOM_PICK_HELP}</div>")  # a footer strip of the card (ui.CSS)
@@ -257,7 +287,14 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
         now_split = _disagreements(draw)
         if now_split and split:
             split = tuple(a + b for a, b in zip(split, now_split))
-    compare = _comparison(_picks(draw), split, bt["wiki_title"].nunique() if len(bt) else 0, live)
+    # One column per major, in date order, for the panel's columns (the running event last).
+    starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"]))) if len(cal) else {}
+    per = sorted(((starts.get(t, pd.NaT), t, _disagreements(g)) for t, g in bt.groupby("wiki_title")),
+                 key=lambda x: x[0] if pd.notna(x[0]) else pd.Timestamp.min) if len(bt) else []
+    form = [{"label": _short_major(t), "pi": d[1], "oom": d[2], "live": False} for _, t, d in per if d]
+    if live and (d := _disagreements(draw)):
+        form.append({"label": _short_major(ev["title"]), "pi": d[1], "oom": d[2], "live": True})
+    compare = _comparison(_picks(draw), split, bt["wiki_title"].nunique() if len(bt) else 0, live, form)
     k, v, sub = side
     label, bg, fg = STATUS_PILL.get(mode, STATUS_PILL["pre-tournament"])
     st.subheader(ev["name"])

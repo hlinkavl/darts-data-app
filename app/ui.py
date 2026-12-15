@@ -215,8 +215,11 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .tc-split > div, .tc-one > div {{padding:14px 0}}
 .tc-split > div:first-child {{padding-right:22px;border-right:1px solid {GRID}}}
 .tc-split > div:last-child {{padding-left:22px}}
-.tc-dots {{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:4px;margin-top:6px;max-width:520px}}
-.tc-dots span {{aspect-ratio:1;border-radius:50%}}
+.tc-cols {{display:grid;gap:5px;align-items:end;height:112px;margin-top:10px;border-bottom:1px solid {GRID};
+           padding-bottom:3px}}
+.tc-col {{display:flex;flex-direction:column-reverse;align-items:center;gap:2px}}
+.tc-col span {{width:100%;max-width:16px;border-radius:2px}}
+.tc-lbl {{display:grid;gap:5px;margin-top:4px;color:{TEXT_2};font-size:0.62em;line-height:1.15;text-align:center}}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
 .mc-grid-2 {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}}
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}
@@ -271,7 +274,7 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split {{grid-template-columns:1fr}}
   .tc-split > div:first-child {{padding-right:0;border-right:none;border-bottom:1px solid {GRID}}}
   .tc-split > div:last-child {{padding-left:0}}
-  .tc-dots {{grid-template-columns:repeat(17,minmax(0,1fr))}}
+  .tc-cols, .tc-lbl {{gap:3px}}
   .tc-foot {{margin:14px -13px -12px;padding:8px 13px}}
   .mc-facts {{justify-content:flex-start !important;gap:4px 16px !important;margin:-4px 0 8px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
