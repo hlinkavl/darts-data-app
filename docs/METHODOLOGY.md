@@ -172,6 +172,14 @@ to win a single leg. A player with PI 7.0 against one with 5.0:
 **The draw** comes from the event's Wikipedia page, with each round's format. Every player gets a strength: tracked
 players from their PI, others estimated from their Elo, and players without any data a low default.
 
+**Players without a PI** (fewer than 5 major matches, as most qualifiers) get a strength estimated from their
+**Elo rating**: a rating from results only (everyone starts at 1,500; a win takes points from the loser, more for
+beating a stronger player), built from every match in our data against a tracked player. For tracked players both
+numbers are known, so a straight-line fit from Elo to strength carries over to the others. The app shows it on the
+PI scale as *est. PI*. A player with no data at all gets the strength of the bottom 5 % of tracked players. At the
+World Championship 2027 about a third of the field had an estimate instead of a PI. An estimate rests on fewer
+matches, so it is less certain than a PI.
+
 **The simulation** plays the whole draw 10,000 times with each match's chance in its round's format. How often a
 player reaches each round gives the chances shown in the app. During an event, played matches are fixed and only
 the rest is simulated again, with every player's form at this event added to their strength. The app updates once a

@@ -53,6 +53,8 @@ def test_team_cell_named_parameters_are_never_the_name():
     assert bracket.parse_team("{{PDCFlag|txt=Dawid Herberg|flag=POL|avg=}}") == ("Dawid Herberg", None)
     assert bracket.parse_team("{{PDCFlag|txt=[[Dawid Herberg]]|flag=POL|avg=88.5}}") == ("Dawid Herberg", 88.5)
     assert bracket.parse_team("{{PDCFlag|flag=ENG|txt=(4)}}") == (None, None)
+    assert bracket.parse_team("{{PDCFlag|[[Archie Self]]|avg=}}") == ("Archie Self", None)
+    assert bracket.parse_team("{{PDCFlag|[[Archie Self (darts player)|Archie Self]]|avg=90.1}}") == ("Archie Self", 90.1)
 
 
 def _section(n: int) -> str:

@@ -3,6 +3,7 @@
 import re
 from html import escape
 
+import numpy as np
 import pandas as pd
 import streamlit as st
 
@@ -670,10 +671,29 @@ def _bracket(matches: pd.DataFrame, preds: pd.DataFrame) -> None:
                "names, day and averages: Match predictions below. On a phone, swipe sideways for the other rounds.")
 
 
-def _match_card(m, photos: dict) -> str:
+def _estimates(preds: pd.DataFrame) -> dict[str, str]:
+    """Players of this draw without a PI of their own (strength estimated from their Elo, or the low default) ->
+    "est. PI 3.5": their strength on the PI scale. The scale's zero point (an average top-32 player) is read off
+    the current PI table, where PI = 10 / (1 + e^-(strength - reference))."""
+    if preds.empty or "source" not in preds.columns:
+        return {}
+    pi = data.current_pi()
+    pi = pi[(pi["pi"] > 0) & (pi["pi"] < 10)] if len(pi) and "strength" in pi.columns else pd.DataFrame()
+    if pi.empty:
+        return {}
+    reference = float((pi["strength"] - np.log(pi["pi"] / (10 - pi["pi"]))).median())
+    est = preds[preds["source"].isin(["elo_estimate", "fallback"])].drop_duplicates("player_name")
+    strength = est["base_strength"].fillna(est["strength"]) if "base_strength" in est.columns else est["strength"]
+    return {name: f"est. PI {10 / (1 + np.exp(-(st_ - reference))):.1f}"
+            for name, st_ in zip(est["player_name"], strength) if pd.notna(st_)}
+
+
+def _match_card(m, photos: dict, est: dict | None = None) -> str:
     """A compact card: one row per player (photo, name, and at the right the chance, or the score once played), then
     the pre-match chance as a thin bar; a played match shows its pre-match numbers over the bar. The photo's ring
-    has the player's colour in the bar (blue on top, orange below)."""
+    has the player's colour in the bar (blue on top, orange below). est: a player without a PI shows the estimate
+    from their Elo next to the name ("est. PI 3.5")."""
+    est = est or {}
     winner = _name(m.winner)
     played = winner is not None
 
@@ -686,7 +706,8 @@ def _match_card(m, photos: dict) -> str:
         return (f"<div class='mc-row' style='color:{ui.TEXT if won or not played else ui.TEXT_2};"
                 f"font-weight:{700 if won else 400}'>"
                 f"{ui.avatar(photos.get(ui.name_key(name)), 26, name=name, ring=ring)}<span class='mc-name'>{escape(name)} "
-                f"<span style='color:{ui.TEXT_2};font-weight:400;font-size:0.82em'>{_seed(seed)}</span></span>"
+                f"<span style='color:{ui.TEXT_2};font-weight:400;font-size:0.82em'>{_seed(seed)}</span>"
+                + (f" <span class='mc-est'>{est[name]}</span>" if name in est else "") + "</span>"
                 f"<span style='color:{ui.WIN if won else (ui.TEXT_2 if played else ui.TEXT)};font-weight:700'>"
                 f"{right}</span></div>")
 
@@ -721,7 +742,8 @@ def _round_status(rnd: pd.DataFrame) -> str:
     return "next" if (_known(rnd["player_a"]) & _known(rnd["player_b"])).any() else "not decided yet"
 
 
-def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: dict) -> None:
+def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: dict,
+                   est: dict | None = None) -> None:
     """One round at a time, the final first; opens on the round being played (finished events: the final).
     info: upcoming matches by pair of names; their day goes into the round's chips."""
     # The final at the top, the first round at the bottom (like the tournament list: the latest first).
@@ -785,9 +807,12 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
             group = open_ if view == "open" else played
         if facts_html:
             c_facts.markdown(facts_html, unsafe_allow_html=True)
-        st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos) for m in group)}</div>",
+        st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos, est) for m in group)}</div>",
                     unsafe_allow_html=True)
-        st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar.")
+        shown_est = any(_name(x) in (est or {}) for m in group for x in (m.player_a, m.player_b))
+        st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar."
+                   + (" est. PI: a player without a PI of their own (too few major matches), estimated from their Elo "
+                      "rating; see Methodology." if shown_est else ""))
     else:
         if facts_html:
             st.markdown(facts_html.replace("flex-end", "flex-start"), unsafe_allow_html=True)
@@ -880,6 +905,6 @@ def render() -> None:
                 _bracket(draw, pr)
                 ui.section_divider()
                 st.subheader("Match predictions")
-                _match_details(draw, photos, f"{ev['title']}_{ev['mode']}", _upcoming_info())
+                _match_details(draw, photos, f"{ev['title']}_{ev['mode']}", _upcoming_info(), _estimates(pr))
     with tab_season:
         _season(cal)

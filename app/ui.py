@@ -226,6 +226,7 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}
 .mc-row img, .mc-row > span:first-child {{margin:0 !important}}
 .mc-name {{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.mc-est {{color:{TEXT_2};font-weight:400;font-size:0.78em;border:1px dashed {GRID};border-radius:4px;padding:0 4px;margin-left:2px}}
 .vs-side {{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}}
 .vs-side .nm {{line-height:1.25}}
 .vs-centre {{min-width:84px;text-align:center}}

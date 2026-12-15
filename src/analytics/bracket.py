@@ -146,13 +146,16 @@ def parse_team(value: str) -> tuple[str | None, float | None]:
     # {{#invoke:DartsRankings|PDCFlag|Name|avg=..}} or {{PDCFlag|Name|txt=(4)|avg=..}}. Named parameters are not
     # the name (before a match is played editors may pre-fill only the flag, {{PDCFlag|flag=NED}}, when both
     # possible winners share a country), except txt= holding a name when there is no positional one.
-    m = re.search(r"PDCFlag((?:\s*\|[^|}]*)*)\}\}", value)
+    # a piped wiki link inside the template ([[Page|Name]]) would split its parameters: keep the shown name only
+    m = re.search(r"PDCFlag((?:\s*\|[^|}]*)*)\}\}", re.sub(r"\[\[[^|\]]*\|([^\]]+)\]\]", r"[[\1]]", value))
     if m:
         args = [a.strip() for a in m.group(1).split("|")[1:]]
         positional = [a for a in args if "=" not in a]
         named = dict(a.split("=", 1) for a in args if "=" in a)
         avg = re.match(r"\d+(?:\.\d+)?", named.get("avg", "").strip())
-        name = positional[0] if positional and positional[0] else None
+        # a positional name may be a wiki link ({{PDCFlag|[[Archie Self]]|...}}): keep its text
+        name = _clean(re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", positional[0])) if positional else ""
+        name = name or None
         # With no positional name, txt= may hold it ({{PDCFlag|txt=Dawid Herberg|flag=POL}}, a player without a
         # flag entry of his own); a txt= that is a seed note such as "(4)" is not a name.
         txt = _clean(re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", named.get("txt", "")))

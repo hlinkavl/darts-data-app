@@ -243,6 +243,18 @@ def render() -> None:
     with st.expander("Why is the average top-32 Order of Merit rank #13, not #16?"):
         st.markdown("The model reads the rank on a log scale: #1 → #2 counts as much as #10 → #20, because at the top "
                     "one place means a lot. On that scale ranks 1 to 32 average to about #13 (their geometric mean).")
+    with st.expander("Players without a PI: estimated from Elo"):
+        st.markdown(
+            "A PI needs at least 5 major matches, so qualifiers and other newcomers in a draw have none. To give "
+            "every match a chance, the model estimates their strength from their **Elo rating**: a rating built from "
+            "results only. Everyone starts at 1,500; a win moves points from the loser to the winner, and beating a "
+            "stronger player earns more than beating a weaker one. It counts every PDC match in our data against a "
+            "player we track.\n\n"
+            "For the tracked players the model knows both numbers, so it learns how Elo turns into strength and "
+            "applies that to the others. In the match cards this shows as **est. PI**, e.g. *est. PI 3.5*. A player "
+            "with no data at all gets a low default (as weak as the bottom 5 % of tracked players).\n\n"
+            "An estimate rests on fewer matches than a real PI, so it is less certain, especially for a player with "
+            "only a few results against tracked players.")
 
     st.divider()
     st.subheader("How the model was built")
