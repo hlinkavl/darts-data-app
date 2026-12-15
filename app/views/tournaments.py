@@ -230,7 +230,7 @@ def _disagree_panel(events: int, split: tuple | None, latest: pd.DataFrame, live
     """The matches where the model and the Order of Merit backed different players: the total over all majors as one
     split bar (the side picking more winners in full colour), then the latest few such matches: who beat whom,
     with a tag for the one of the two that had picked the winner."""
-    where = f"{events} past majors" + (" + this event" if live else "")
+    where = f"{events} past majors" + (" + live event" if live else "")  # the same on every event's page
     head = (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap'>"
             f"<b style='color:{ui.TEXT};font-size:0.9em'>When they disagreed</b>"
             f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{where}</span></div>")
@@ -294,17 +294,16 @@ def _header(ev: dict, preds: pd.DataFrame, draw: pd.DataFrame, cal: pd.DataFrame
                 if len(winners) else ("", _starts(ev), ""))
     all_bt = data.table("tournament_draw_matches")
     bt = all_bt[all_bt["mode"] == "backtest"] if len(all_bt) else all_bt
-    past, split = (_picks(bt), _disagreements(bt)) if len(bt) else (None, None)
-    now = _picks(draw) if mode == "live" else None
-    live = bool(past and past[2] is not None and now and now[2] is not None)
-    if live:  # the running event's played matches count too, as they come in
-        past = tuple(a + b for a, b in zip(past, now))
-        now_split = _disagreements(draw)
+    # Where PI and OoM disagreed: the same whichever event is shown, every past major plus the running one (if any).
+    running = all_bt[all_bt["mode"] == "live"] if len(all_bt) else all_bt
+    split = _disagreements(bt) if len(bt) else None
+    live = bool(len(running) and _picks(running))  # the running event has played matches
+    if live:
+        now_split = _disagreements(running)
         if now_split and split:
-            split = tuple(a + b for a, b in zip(split, now_split))
+            split = tuple(x + y for x, y in zip(split, now_split))
     # The latest matches where the two disagreed: by the event's start, then the round (the running event's last).
-    pool = pd.concat([bt, draw]) if live else bt
-    splits = _split_matches(pool)
+    splits = _split_matches(pd.concat([bt, running]) if live else bt)
     if len(splits):
         starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"]))) if len(cal) else {}
         splits = splits.assign(_start=splits["wiki_title"].map(starts))
