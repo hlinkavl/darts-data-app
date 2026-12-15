@@ -143,16 +143,22 @@ def parse_team(value: str) -> tuple[str | None, float | None]:
     """Player name and (if present) 3-dart average from a bracket team cell."""
     if not value or value.strip() in ("", "&nbsp;"):
         return None, None
-    # {{#invoke:DartsRankings|PDCFlag|Name|avg=..}} or {{PDCFlag|Name|txt=(4)|avg=..}}. Named parameters are never
-    # the name: before a match is played editors may pre-fill only the flag ({{PDCFlag|flag=NED}}) when both
-    # possible winners share a country.
+    # {{#invoke:DartsRankings|PDCFlag|Name|avg=..}} or {{PDCFlag|Name|txt=(4)|avg=..}}. Named parameters are not
+    # the name (before a match is played editors may pre-fill only the flag, {{PDCFlag|flag=NED}}, when both
+    # possible winners share a country), except txt= holding a name when there is no positional one.
     m = re.search(r"PDCFlag((?:\s*\|[^|}]*)*)\}\}", value)
     if m:
         args = [a.strip() for a in m.group(1).split("|")[1:]]
         positional = [a for a in args if "=" not in a]
         named = dict(a.split("=", 1) for a in args if "=" in a)
         avg = re.match(r"\d+(?:\.\d+)?", named.get("avg", "").strip())
-        return (positional[0] if positional and positional[0] else None), (float(avg.group()) if avg else None)
+        name = positional[0] if positional and positional[0] else None
+        # With no positional name, txt= may hold it ({{PDCFlag|txt=Dawid Herberg|flag=POL}}, a player without a
+        # flag entry of his own); a txt= that is a seed note such as "(4)" is not a name.
+        txt = _clean(re.sub(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", r"\1", named.get("txt", "")))
+        if not name and re.search(r"[^\W\d_]{2}", txt) and not txt.startswith("("):
+            name = txt
+        return name, (float(avg.group()) if avg else None)
     avg = re.search(r"\(?\s*(\d{2,3}\.\d{1,2})\s*\)?", re.sub(r"\[\[[^\]]*\]\]", "", value))
     link = re.search(r"\[\[(?:[^|\]]*\|)?([^\]]+)\]\]", value)
     name = link.group(1) if link else _clean(re.sub(r"\{\{[^{}]*\}\}", "", value))
