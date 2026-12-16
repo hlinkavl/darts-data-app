@@ -243,12 +243,12 @@ def _disagree_panel(events: int, split: tuple | None, latest: pd.DataFrame, live
         return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
 
-    def side(name: str, colour: str, n: int, right: bool) -> str:  # the side's name, then its count big
-        return (f"<div style='display:flex;flex-direction:column;align-items:{'flex-end' if right else 'flex-start'};"
-                f"gap:2px'><span style='font-size:0.8em'>{_key(name + ' right', colour, False, ui.TEXT_2)}</span>"
-                f"<b style='color:{ui.TEXT};font-size:1.45em;line-height:1.1;font-variant-numeric:tabular-nums'>{n}</b>"
-                "</div>")
-    html = (head + "<div style='display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px'>"
+    def side(name: str, colour: str, n: int, right: bool) -> str:  # the count big at the bar's outer end, the name inside
+        count = (f"<b style='color:{ui.TEXT};font-size:1.45em;line-height:1;font-variant-numeric:tabular-nums'>{n}</b>")
+        label = f"<span style='font-size:0.8em'>{_key(name + ' right', colour, False, ui.TEXT_2)}</span>"
+        return ("<div style='display:flex;align-items:baseline;gap:8px'>"
+                + (label + count if right else count + label) + "</div>")
+    html = (head + "<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:12px'>"
             + side("PI", MODEL_COLOR, pi_right, False) + side("OoM", OOM_COLOR, oom_right, True) +
             f"</div><div style='display:flex;gap:2px;height:8px;margin-top:7px'>"
             f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};border-radius:4px'></div>"
