@@ -189,16 +189,17 @@ BEHIND = "#5e5d57"  # the side that picked fewer winners: a grey bar, clearly ap
 
 
 
+ICON = {"PI": "🎯", "OoM": "💰"}  # our model of darts performance; the Order of Merit, a prize-money ranking
+
+
 def _badge(name: str, dim: bool = False) -> str:
-    """PI or OoM as a small badge told apart by shape, not colour: PI (our model) a round filled pill, OoM (the ranking)
-    a square outline. Dimmed for the side behind."""
-    shape = ("border-radius:999px;background:#4a4a46;border:1px solid #4a4a46" if name == "PI"
-             else "border-radius:3px;background:transparent;border:1px solid #8c8b83")
-    return (f"<span style='display:inline-block;{shape};color:{ui.TEXT};font-size:0.78em;font-weight:700;"
-            f"line-height:1.5;padding:0 7px;white-space:nowrap;opacity:{0.6 if dim else 1}'>{name}</span>")
+    """PI or OoM with its emoji, so the two read apart without a colour; grey and normal weight for the side behind."""
+    return (f"<span style='display:inline-flex;align-items:center;gap:5px;white-space:nowrap;"
+            f"color:{ui.TEXT_2 if dim else ui.TEXT};font-weight:{400 if dim else 700}'>"
+            f"<span style='font-size:0.95em'>{ICON[name]}</span>{name}</span>")
 
 
-# The card's footer: what PI and OoM are, each with its badge (ui.CSS .tc-foot)
+# The card's footer: what PI and OoM are, each with its emoji (ui.CSS .tc-foot)
 OOM_PICK_HELP = (f"<span>{_badge('PI')}Performance Index, our model</span>"
                  f"<span>{_badge('OoM')}Order of Merit ranking</span>")
 
@@ -210,7 +211,7 @@ def _bar_rows(n: int, model: float, oom: float, accent: str) -> str:
     for name, hits, other in (("PI", model, oom), ("OoM", oom, model)):
         ahead = hits >= other
         share = hits / n
-        rows += ("<div style='display:grid;grid-template-columns:3.4em minmax(30px,1fr) auto auto;"
+        rows += ("<div style='display:grid;grid-template-columns:4.4em minmax(30px,1fr) auto auto;"
                  "gap:10px;align-items:center;padding:6px 0'>"
                  f"<span>{_badge(name, not ahead)}</span>"
                  f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
@@ -261,8 +262,8 @@ def _disagree_panel(events: int, split: tuple | None, live: bool = False) -> str
     def side(name: str, n: int, ahead: bool, right: bool) -> str:  # the count big at the bar's outer end, the name inside
         count = (f"<b style='color:{ui.TEXT if ahead else ui.TEXT_2};font-size:1.45em;line-height:1;"
                  f"font-variant-numeric:tabular-nums'>{n}</b>")
-        label = (f"<span style='display:inline-flex;align-items:center;gap:6px;color:{ui.TEXT_2};font-size:0.9em'>"
-                 f"{_badge(name, not ahead)}right</span>")
+        label = (f"<span style='display:inline-flex;align-items:center;gap:5px;color:{ui.TEXT_2};font-size:0.9em'>"
+                 f"{_badge(name, not ahead)} right</span>")
         return ("<div style='display:flex;align-items:baseline;gap:8px'>"
                 + (label + count if right else count + label) + "</div>")
     return (head + "<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:20px'>"
