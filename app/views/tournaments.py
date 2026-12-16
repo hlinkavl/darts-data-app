@@ -216,10 +216,19 @@ def _bar_rows(n: int, model: float, oom: float) -> str:
     return rows
 
 
+def _section_head(icon: str, title: str, scope: str) -> str:
+    """A half's heading: an emoji and the title, and at the right what it covers as a pill, so the two halves (this event,
+    all majors) read apart at a glance."""
+    return (f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap'>"
+            f"<b style='color:{ui.TEXT};font-size:0.98em'><span style='margin-right:7px'>{icon}</span>{title}</b>"
+            f"<span style='color:{ui.TEXT_2};background:#2a2a28;border:1px solid {ui.GRID};border-radius:999px;"
+            f"padding:1px 10px;font-size:0.76em'>{scope}</span></div>")
+
+
 def _pick_card(title: str, n: int, model: float, oom: float) -> str:
-    """This event: a title, then the two bars at full size (the number of matches is in 10/12)."""
-    return (f"<div style='margin-bottom:2px;white-space:nowrap'><b style='color:{ui.TEXT};font-size:0.9em'>{title}</b>"
-            f"</div><div style='font-size:0.9em'>{_bar_rows(n, model, oom)}</div>")
+    """This event: a heading with the matches played, then the two bars at full size."""
+    return (_section_head("🎯", title, f"{n} match{'es' if n != 1 else ''} played")
+            + f"<div style='font-size:0.9em;margin-top:6px'>{_bar_rows(n, model, oom)}</div>")
 
 
 LATEST_SPLITS = 3  # the latest matches where PI and OoM disagreed, under the total
@@ -235,9 +244,7 @@ def _disagree_panel(events: int, split: tuple | None, live: bool = False) -> str
     """The matches where the model and the Order of Merit backed different players: the total over all majors as one
     split bar with each side's count at its outer end (the latest such matches follow under both halves)."""
     where = f"{events} past majors" + (" + live event" if live else "")  # the same on every event's page
-    head = (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap'>"
-            f"<b style='color:{ui.TEXT};font-size:0.9em'>When they disagreed</b>"
-            f"<span style='color:{ui.TEXT_2};font-size:0.82em'>{where}</span></div>")
+    head = _section_head("⚖️", "When they disagreed", where)
     if not split or not split[0]:
         return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
