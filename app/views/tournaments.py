@@ -216,22 +216,19 @@ def _bar_rows(n: int, model: float, oom: float) -> str:
     return rows
 
 
-EVENT_ACCENT, ALL_ACCENT = "#3bb8b0", "#a395f0"  # this event teal, all majors violet: apart from PI/OoM and status colours
-
-
-def _section_head(title: str, scope: str, accent: str) -> str:
-    """A half's heading: an accent bar and the title, and at the right what it covers as a pill in the same accent, so
-    the two halves (this event, all majors) read apart at a glance."""
-    return (f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap'>"
-            f"<b style='display:flex;align-items:center;gap:9px;color:{ui.TEXT};font-size:0.98em'>"
-            f"<i style='width:4px;height:16px;border-radius:2px;background:{accent}'></i>{title}</b>"
-            f"<span style='color:{accent};background:{accent}1c;border:1px solid {accent}55;border-radius:999px;"
-            f"padding:1px 10px;font-size:0.76em;font-weight:600'>{scope}</span></div>")
+def _section_head(scope: str, title: str, note: str) -> str:
+    """A half's heading: what it covers as a small caps label (this event / all majors) over the title, with a note
+    at the right; no colour of its own, so only PI and OoM are coloured in the card."""
+    return (f"<div style='color:{ui.TEXT_2};font-size:0.72em;font-weight:700;letter-spacing:.08em;"
+            f"text-transform:uppercase'>{scope}</div>"
+            f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:8px;white-space:nowrap;"
+            f"margin-top:3px'><b style='color:{ui.TEXT};font-size:1.02em'>{title}</b>"
+            f"<span style='color:{ui.TEXT_2};font-size:0.8em'>{note}</span></div>")
 
 
 def _pick_card(title: str, n: int, model: float, oom: float) -> str:
     """This event: a heading with the matches played, then the two bars at full size."""
-    return (_section_head(title, f"{n} match{'es' if n != 1 else ''} played", EVENT_ACCENT)
+    return (_section_head(title, "Whose favourites won", f"{n} match{'es' if n != 1 else ''} played")
             + f"<div style='font-size:0.9em;margin-top:14px'>{_bar_rows(n, model, oom)}</div>")
 
 
@@ -247,8 +244,8 @@ def _event_name(title: str) -> str:
 def _disagree_panel(events: int, split: tuple | None, live: bool = False) -> str:
     """The matches where the model and the Order of Merit backed different players: the total over all majors as one
     split bar with each side's count at its outer end (the latest such matches follow under both halves)."""
-    where = f"{events} past majors" + (" + live event" if live else "")  # the same on every event's page
-    head = _section_head("When they disagreed", where, ALL_ACCENT)
+    where = f"{events} past" + (" + live event" if live else "")  # the same on every event's page
+    head = _section_head("All majors", "When they disagreed", where)
     if not split or not split[0]:
         return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
@@ -281,8 +278,8 @@ def _latest_splits(latest: pd.DataFrame) -> str:
                   f"{escape(_event_name(r.wiki_title))} · {escape(str(r.round_name))}</div></div>"
                   "<span class='go'>›</span></div>")
     return (f"<div class='tc-latest'><div style='display:flex;align-items:center;gap:9px;color:{ui.TEXT_2};"
-            f"font-size:0.74em;font-weight:700;letter-spacing:.06em;text-transform:uppercase'><i style='width:4px;"
-            f"height:12px;border-radius:2px;background:{ALL_ACCENT}'></i>Latest disagreements · who was right</div>"
+            f"font-size:0.74em;font-weight:700;letter-spacing:.06em;text-transform:uppercase'>"
+            f"Latest disagreements · who was right</div>"
             f"<div class='tc-latest-grid'>{tiles}</div></div>")
 
 
