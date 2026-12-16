@@ -221,7 +221,7 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .tc-split-row {{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tag go" "txt txt";gap:8px 8px;
                padding:14px 16px;border:1px solid {GRID};border-radius:8px;background:#1f1f1e;font-size:0.86em;
                line-height:1.35}}
-.tc-split-row .tag {{grid-area:tag;font-size:0.92em}}
+.tc-split-row .tag {{grid-area:tag;font-size:0.92em;font-weight:700;color:{TEXT};white-space:nowrap}}
 .tc-split-row .txt {{grid-area:txt;min-width:0}}
 .tc-split-row .sub {{color:{TEXT_2};font-size:0.9em;margin-top:2px}}
 .tc-split-row[data-open] {{cursor:pointer}}
