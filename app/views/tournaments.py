@@ -231,10 +231,9 @@ def _event_name(title: str) -> str:
     return f"{m.group(2)} {m.group(1)}" if m else title
 
 
-def _disagree_panel(events: int, split: tuple | None, latest: pd.DataFrame, live: bool = False) -> str:
+def _disagree_panel(events: int, split: tuple | None, live: bool = False) -> str:
     """The matches where the model and the Order of Merit backed different players: the total over all majors as one
-    split bar (the side picking more winners in full colour), then the latest few such matches: who beat whom,
-    with a tag for the one of the two that had picked the winner."""
+    split bar with each side's count at its outer end (the latest such matches follow under both halves)."""
     where = f"{events} past majors" + (" + live event" if live else "")  # the same on every event's page
     head = (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap'>"
             f"<b style='color:{ui.TEXT};font-size:0.9em'>When they disagreed</b>"
@@ -253,30 +252,38 @@ def _disagree_panel(events: int, split: tuple | None, latest: pd.DataFrame, live
             f"</div><div style='display:flex;gap:2px;height:8px;margin-top:7px'>"
             f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};border-radius:4px'></div>"
             f"<div style='flex:1;background:{OOM_COLOR};border-radius:4px'></div></div>")
-    if len(latest):
-        rows = ""
-        for r in latest.itertuples():
-            who, colour = ("PI", MODEL_COLOR) if r.pi_right else ("OoM", OOM_COLOR)
-            winner, loser = _name(r.winner) or "", _name(r.loser) or ""
-            link = escape(f"{r.wiki_title}|{r.mode}|{int(r.round_order)}|{winner}", quote=True)
-            rows += (f"<div class='tc-split-row' data-open='{link}'><span class='tag'>"
-                     f"{_key(who + ' ✓', colour)}</span><div><b>{escape(winner)}</b> beat "
-                     f"{escape(loser)}<div class='sub'>{escape(_event_name(r.wiki_title))} · "
-                     f"{escape(str(r.round_name))}</div></div><span class='go'>›</span></div>")
-        html += (f"<div style='color:{ui.TEXT_2};font-size:0.74em;font-weight:700;letter-spacing:.06em;"
-                 f"text-transform:uppercase;margin:16px 0 2px'>Latest · who was right</div>{rows}")
     return html
+
+
+def _latest_splits(latest: pd.DataFrame) -> str:
+    """The latest matches where the two disagreed, across the card's full width: one tile each (a row on a phone) with
+    who beat whom, the event and round, and a tag for the one of the two that had picked the winner; a tap opens it."""
+    if not len(latest):
+        return ""
+    tiles = ""
+    for r in latest.itertuples():
+        who, colour = ("PI", MODEL_COLOR) if r.pi_right else ("OoM", OOM_COLOR)
+        winner, loser = _name(r.winner) or "", _name(r.loser) or ""
+        link = escape(f"{r.wiki_title}|{r.mode}|{int(r.round_order)}|{winner}", quote=True)
+        tiles += (f"<div class='tc-split-row' data-open='{link}'><span class='tag'>{_key(who + ' ✓', colour)}</span>"
+                  f"<div class='txt'><b>{escape(winner)}</b> beat {escape(loser)}<div class='sub'>"
+                  f"{escape(_event_name(r.wiki_title))} · {escape(str(r.round_name))}</div></div>"
+                  "<span class='go'>›</span></div>")
+    return (f"<div class='tc-latest'><div style='color:{ui.TEXT_2};font-size:0.74em;font-weight:700;letter-spacing:.06em;"
+            f"text-transform:uppercase'>Latest disagreements · who was right</div>"
+            f"<div class='tc-latest-grid'>{tiles}</div></div>")
 
 
 def _comparison(picks: tuple | None, split: tuple | None, events: int, live: bool = False,
                 latest: pd.DataFrame | None = None) -> str:
     """Whose pre-match favourites won: this event with bars (once matches are played) next to the matches where the
-    two disagreed as a total and the latest such matches (plus a running event); one footer line says what PI and OoM are. On a
-    phone the two halves stack (ui.CSS .tc-split)."""
+    two disagreed as a total (plus a running event), then the latest such matches across the full width; one footer line
+    says what PI and OoM are. On a phone the halves and the tiles stack (ui.CSS .tc-split, .tc-latest)."""
     has_event = bool(picks and picks[2] is not None)
-    halves = ([_pick_card("This event", *picks)] if has_event else []) + [_disagree_panel(events, split, latest if latest is not None else pd.DataFrame(), live)]
+    halves = ([_pick_card("This event", *picks)] if has_event else []) + [_disagree_panel(events, split, live)]
     cls = "tc-split" if len(halves) == 2 else "tc-one"
     return (f"<div class='{cls}'>" + "".join(f"<div>{h}</div>" for h in halves) + "</div>"
+            + _latest_splits(latest if latest is not None else pd.DataFrame()) +
             f"<div class='tc-foot'>{OOM_PICK_HELP}</div>")  # a footer strip of the card (ui.CSS)
 
 

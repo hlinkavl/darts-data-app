@@ -215,12 +215,18 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .tc-split > div, .tc-one > div {{padding:14px 0}}
 .tc-split > div:first-child {{padding-right:22px;border-right:1px solid {GRID}}}
 .tc-split > div:last-child {{padding-left:22px}}
-.tc-split-row {{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid {GRID}66;font-size:0.86em;line-height:1.35}}
-.tc-split-row .tag {{flex:none;width:4.6em;font-size:0.92em}}
+/* The latest disagreements: tiles across the card (tag and arrow on top, who beat whom under them), rows on a phone */
+.tc-latest {{border-top:1px solid {GRID};padding:12px 0 14px}}
+.tc-latest-grid {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}}
+.tc-split-row {{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tag go" "txt txt";gap:5px 8px;
+               padding:10px 12px;border:1px solid {GRID};border-radius:8px;background:#1f1f1e;font-size:0.86em;
+               line-height:1.35}}
+.tc-split-row .tag {{grid-area:tag;font-size:0.92em}}
+.tc-split-row .txt {{grid-area:txt;min-width:0}}
 .tc-split-row .sub {{color:{TEXT_2};font-size:0.9em;margin-top:2px}}
-.tc-split-row[data-open] {{cursor:pointer;border-radius:6px;margin:0 -6px;padding-left:6px;padding-right:6px}}
-.tc-split-row[data-open]:hover {{background:#242423}}
-.tc-split-row .go {{margin-left:auto;align-self:center;color:{TEXT_2};font-size:1.2em;padding-left:6px}}
+.tc-split-row[data-open] {{cursor:pointer}}
+.tc-split-row[data-open]:hover {{background:#262624;border-color:#4a4a46}}
+.tc-split-row .go {{grid-area:go;align-self:center;color:{TEXT_2};font-size:1.2em;line-height:1}}
 .mc-grid {{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px;margin-bottom:8px}}
 .mc-grid-2 {{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}}
 .mc-row {{display:flex;align-items:center;gap:6px;padding:3px 0;font-size:0.92em}}
@@ -277,6 +283,8 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split {{grid-template-columns:1fr}}
   .tc-split > div:first-child {{padding-right:0;border-right:none;border-bottom:1px solid {GRID}}}
   .tc-split > div:last-child {{padding-left:0}}
+  .tc-latest-grid {{grid-template-columns:1fr;gap:6px}}
+  .tc-split-row {{grid-template-columns:4.6em minmax(0,1fr) auto;grid-template-areas:"tag txt go";align-items:baseline}}
   .tc-foot {{margin:0 -13px -12px;padding:9px 13px;gap:4px 16px}}
   .mc-facts {{justify-content:flex-start !important;gap:4px 16px !important;margin:-4px 0 8px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
