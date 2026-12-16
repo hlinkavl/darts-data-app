@@ -212,14 +212,14 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .pc-card {{padding:10px 12px}}
 /* The tournament card: this event and the disagreements side by side (stacked on a phone), one dot per match */
 .tc-split {{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.tc-split > div, .tc-one > div {{padding:14px 0}}
-.tc-split > div:first-child {{padding-right:22px;border-right:1px solid {GRID}}}
-.tc-split > div:last-child {{padding-left:22px}}
+.tc-split > div, .tc-one > div {{padding:20px 0 24px}}
+.tc-split > div:first-child {{padding-right:30px;border-right:1px solid {GRID}}}
+.tc-split > div:last-child {{padding-left:30px}}
 /* The latest disagreements: tiles across the card (tag and arrow on top, who beat whom under them), rows on a phone */
-.tc-latest {{border-top:1px solid {GRID};padding:12px 0 14px}}
-.tc-latest-grid {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}}
-.tc-split-row {{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tag go" "txt txt";gap:5px 8px;
-               padding:10px 12px;border:1px solid {GRID};border-radius:8px;background:#1f1f1e;font-size:0.86em;
+.tc-latest {{border-top:1px solid {GRID};padding:20px 0 24px}}
+.tc-latest-grid {{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:12px}}
+.tc-split-row {{display:grid;grid-template-columns:1fr auto;grid-template-areas:"tag go" "txt txt";gap:8px 8px;
+               padding:14px 16px;border:1px solid {GRID};border-radius:8px;background:#1f1f1e;font-size:0.86em;
                line-height:1.35}}
 .tc-split-row .tag {{grid-area:tag;font-size:0.92em}}
 .tc-split-row .txt {{grid-area:txt;min-width:0}}
@@ -283,8 +283,12 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split {{grid-template-columns:1fr}}
   .tc-split > div:first-child {{padding-right:0;border-right:none;border-bottom:1px solid {GRID}}}
   .tc-split > div:last-child {{padding-left:0}}
+  .tc-split > div, .tc-one > div {{padding:14px 0}}
+  .tc-latest {{padding:12px 0 14px}}
+  .tc-latest-grid {{margin-top:8px}}
   .tc-latest-grid {{grid-template-columns:1fr;gap:6px}}
-  .tc-split-row {{grid-template-columns:4.6em minmax(0,1fr) auto;grid-template-areas:"tag txt go";align-items:baseline}}
+  .tc-split-row {{grid-template-columns:4.6em minmax(0,1fr) auto;grid-template-areas:"tag txt go";align-items:baseline;
+                 gap:5px 8px;padding:10px 12px}}
   .tc-foot {{margin:0 -13px -12px;padding:9px 13px;gap:4px 16px}}
   .mc-facts {{justify-content:flex-start !important;gap:4px 16px !important;margin:-4px 0 8px}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}

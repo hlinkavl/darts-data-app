@@ -205,7 +205,7 @@ def _bar_rows(n: int, model: float, oom: float) -> str:
         won = hits > other
         share = hits / n
         rows += ("<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) auto auto;"
-                 "gap:8px;align-items:center;padding:4px 0'>"
+                 "gap:10px;align-items:center;padding:6px 0'>"
                  + _key(name, colour, won, ui.TEXT if won else ui.TEXT_2) +
                  f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
                  f"<div style='width:{100 * share:.1f}%;height:100%;border-radius:4px;background:{colour}'></div></div>"
@@ -216,19 +216,23 @@ def _bar_rows(n: int, model: float, oom: float) -> str:
     return rows
 
 
-def _section_head(icon: str, title: str, scope: str) -> str:
-    """A half's heading: an emoji and the title, and at the right what it covers as a pill, so the two halves (this event,
-    all majors) read apart at a glance."""
+EVENT_ACCENT, ALL_ACCENT = "#3bb8b0", "#a395f0"  # this event teal, all majors violet: apart from PI/OoM and status colours
+
+
+def _section_head(title: str, scope: str, accent: str) -> str:
+    """A half's heading: an accent bar and the title, and at the right what it covers as a pill in the same accent, so
+    the two halves (this event, all majors) read apart at a glance."""
     return (f"<div style='display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:nowrap'>"
-            f"<b style='color:{ui.TEXT};font-size:0.98em'><span style='margin-right:7px'>{icon}</span>{title}</b>"
-            f"<span style='color:{ui.TEXT_2};background:#2a2a28;border:1px solid {ui.GRID};border-radius:999px;"
-            f"padding:1px 10px;font-size:0.76em'>{scope}</span></div>")
+            f"<b style='display:flex;align-items:center;gap:9px;color:{ui.TEXT};font-size:0.98em'>"
+            f"<i style='width:4px;height:16px;border-radius:2px;background:{accent}'></i>{title}</b>"
+            f"<span style='color:{accent};background:{accent}1c;border:1px solid {accent}55;border-radius:999px;"
+            f"padding:1px 10px;font-size:0.76em;font-weight:600'>{scope}</span></div>")
 
 
 def _pick_card(title: str, n: int, model: float, oom: float) -> str:
     """This event: a heading with the matches played, then the two bars at full size."""
-    return (_section_head("🎯", title, f"{n} match{'es' if n != 1 else ''} played")
-            + f"<div style='font-size:0.9em;margin-top:6px'>{_bar_rows(n, model, oom)}</div>")
+    return (_section_head(title, f"{n} match{'es' if n != 1 else ''} played", EVENT_ACCENT)
+            + f"<div style='font-size:0.9em;margin-top:14px'>{_bar_rows(n, model, oom)}</div>")
 
 
 LATEST_SPLITS = 3  # the latest matches where PI and OoM disagreed, under the total
@@ -244,7 +248,7 @@ def _disagree_panel(events: int, split: tuple | None, live: bool = False) -> str
     """The matches where the model and the Order of Merit backed different players: the total over all majors as one
     split bar with each side's count at its outer end (the latest such matches follow under both halves)."""
     where = f"{events} past majors" + (" + live event" if live else "")  # the same on every event's page
-    head = _section_head("⚖️", "When they disagreed", where)
+    head = _section_head("When they disagreed", where, ALL_ACCENT)
     if not split or not split[0]:
         return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
@@ -254,9 +258,9 @@ def _disagree_panel(events: int, split: tuple | None, live: bool = False) -> str
         label = f"<span style='font-size:0.8em'>{_key(name + ' right', colour, False, ui.TEXT_2)}</span>"
         return ("<div style='display:flex;align-items:baseline;gap:8px'>"
                 + (label + count if right else count + label) + "</div>")
-    html = (head + "<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:12px'>"
+    html = (head + "<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:20px'>"
             + side("PI", MODEL_COLOR, pi_right, False) + side("OoM", OOM_COLOR, oom_right, True) +
-            f"</div><div style='display:flex;gap:2px;height:8px;margin-top:7px'>"
+            f"</div><div style='display:flex;gap:2px;height:8px;margin-top:12px'>"
             f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};border-radius:4px'></div>"
             f"<div style='flex:1;background:{OOM_COLOR};border-radius:4px'></div></div>")
     return html
@@ -276,8 +280,9 @@ def _latest_splits(latest: pd.DataFrame) -> str:
                   f"<div class='txt'><b>{escape(winner)}</b> beat {escape(loser)}<div class='sub'>"
                   f"{escape(_event_name(r.wiki_title))} · {escape(str(r.round_name))}</div></div>"
                   "<span class='go'>›</span></div>")
-    return (f"<div class='tc-latest'><div style='color:{ui.TEXT_2};font-size:0.74em;font-weight:700;letter-spacing:.06em;"
-            f"text-transform:uppercase'>Latest disagreements · who was right</div>"
+    return (f"<div class='tc-latest'><div style='display:flex;align-items:center;gap:9px;color:{ui.TEXT_2};"
+            f"font-size:0.74em;font-weight:700;letter-spacing:.06em;text-transform:uppercase'><i style='width:4px;"
+            f"height:12px;border-radius:2px;background:{ALL_ACCENT}'></i>Latest disagreements · who was right</div>"
             f"<div class='tc-latest-grid'>{tiles}</div></div>")
 
 
