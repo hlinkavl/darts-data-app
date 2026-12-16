@@ -216,8 +216,8 @@ body:has([class*="st-key-draw_player"] input[aria-expanded="true"][value=""]) [d
 .tc-split > div:first-child {{padding-right:22px;border-right:1px solid {GRID}}}
 .tc-split > div:last-child {{padding-left:22px}}
 .tc-split-row {{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-top:1px solid {GRID}66;font-size:0.86em;line-height:1.35}}
-.tc-split-row .tag {{flex:none;min-width:4.6em;text-align:center;border-radius:999px;padding:1px 6px;font-size:0.76em;font-weight:700}}
-.tc-split-row .sub {{color:{TEXT_2};font-size:0.86em;margin-top:1px}}
+.tc-split-row .tag {{flex:none;width:4.6em;font-size:0.92em}}
+.tc-split-row .sub {{color:{TEXT_2};font-size:0.9em;margin-top:2px}}
 .tc-split-row[data-open] {{cursor:pointer;border-radius:6px;margin:0 -6px;padding-left:6px;padding-right:6px}}
 .tc-split-row[data-open]:hover {{background:#242423}}
 .tc-split-row .go {{margin-left:auto;align-self:center;color:{TEXT_2};font-size:1.2em;padding-left:6px}}
@@ -244,9 +244,8 @@ button[data-variant="segmented_control"][data-selected="true"] {{background:{SER
 button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:700}}
 /* The legend under the tournament card's comparison: a footer strip across the card's bottom. */
 .tc-foot {{margin:0 -16px -14px;padding:10px 16px;border-top:1px solid {GRID};background:#20201f;
-          border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.76em;display:flex;flex-wrap:wrap;gap:6px 22px}}
+          border-radius:0 0 11px 11px;color:{TEXT_2};font-size:0.8em;display:flex;flex-wrap:wrap;gap:6px 22px}}
 .tc-foot span {{display:inline-flex;align-items:center;gap:7px}}
-.tc-foot .k {{border-radius:4px;padding:0 6px;font-weight:700}}
 /* Tabs (Tournament Overview, Rankings): bigger, bolder labels, a clear red underline on the open tab, a visible
    baseline and room before the tab's content. */
 [data-testid="stTabs"] [role="tablist"] {{gap:28px}}

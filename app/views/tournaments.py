@@ -182,32 +182,37 @@ def _disagreements(draw: pd.DataFrame) -> tuple[int, int, int] | None:
     return int(split.sum()), int((split & (pi_a == a_won)).sum()), int((split & (oom_a == a_won)).sum())
 
 
-# The card's footer: what PI and OoM are, each with its colour as a small tag (ui.CSS .tc-foot)
-OOM_PICK_HELP = ("<span><b class='k' style='color:#3987e5;background:#3987e526'>PI</b>Performance Index, our model"
-                 "</span><span><b class='k' style='color:#d95926;background:#d9592626'>OoM</b>Order of Merit ranking"
-                 "</span>")  # the colours of MODEL_COLOR, OOM_COLOR
 MODEL_COLOR, OOM_COLOR = ui.SERIES[0], ui.SERIES[1]  # as the two players in a match card: blue and orange
 
 
-def _bar_rows(n: int, model: float, oom: float, compact: bool = False) -> str:
-    """Per side a label in its colour, a bar of the share of its favourites that won and the share; the leader's bar in full
-    colour and its share bold green, the other muted. Full size also shows the picks right of all matches (37/63)."""
+def _key(name: str, colour: str, bold: bool = True, ink: str = ui.TEXT) -> str:
+    """A side's name in text ink with a dot of its colour before it: the colour marks the side, the text stays readable."""
+    return (f"<span style='display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:{ink};"
+            f"font-weight:{700 if bold else 400}'><i style='flex:none;width:9px;height:9px;border-radius:50%;"
+            f"background:{colour}'></i>{name}</span>")
+
+
+# The card's footer: what PI and OoM are, each with its colour dot (ui.CSS .tc-foot)
+OOM_PICK_HELP = (f"<span>{_key('PI', MODEL_COLOR)}Performance Index, our model</span>"
+                 f"<span>{_key('OoM', OOM_COLOR)}Order of Merit ranking</span>")
+
+
+def _bar_rows(n: int, model: float, oom: float) -> str:
+    """Per side its name with a colour dot, a bar of the share of its favourites that won, the picks right of all
+    matches (16/20) and the share; the leader's name and share bold, its share green."""
     rows = ""
     for name, colour, hits, other in (("PI", MODEL_COLOR, model, oom), ("OoM", OOM_COLOR, oom, model)):
         won = hits > other
         share = hits / n
-        count = ("" if compact else f"<span style='color:{ui.TEXT_2};font-size:0.85em;font-variant-numeric:tabular-nums;"
-                 f"white-space:nowrap'>{hits:g}/{n}</span>")
-        rows += (f"<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) {'' if compact else 'auto '}auto;"
-                 f"gap:8px;align-items:center;padding:{'2px' if compact else '4px'} 0'>"
-                 f"<span style='white-space:nowrap;color:{colour};font-weight:{700 if won else 400};"
-                 f"opacity:{1 if won else 0.7}'>{name}</span>"
-                 f"<div style='height:{5 if compact else 8}px;border-radius:3px;background:{ui.GRID};overflow:hidden'>"
-                 f"<div style='width:{100 * share:.1f}%;height:100%;border-radius:3px;background:{colour};"
-                 f"opacity:{1 if won else 0.45}'></div></div>" + count +
-                 f"<span style='color:{(ui.WIN if not compact else ui.TEXT) if won else ui.TEXT_2};font-weight:"
-                 f"{700 if won or not compact else 400};font-variant-numeric:tabular-nums;white-space:nowrap'>"
-                 f"{100 * share:.1f}&nbsp;%</span></div>")
+        rows += ("<div style='display:grid;grid-template-columns:4.2em minmax(30px,1fr) auto auto;"
+                 "gap:8px;align-items:center;padding:4px 0'>"
+                 + _key(name, colour, won, ui.TEXT if won else ui.TEXT_2) +
+                 f"<div style='height:8px;border-radius:4px;background:{ui.GRID};overflow:hidden'>"
+                 f"<div style='width:{100 * share:.1f}%;height:100%;border-radius:4px;background:{colour}'></div></div>"
+                 f"<span style='color:{ui.TEXT_2};font-size:0.85em;font-variant-numeric:tabular-nums;"
+                 f"white-space:nowrap'>{hits:g}/{n}</span>"
+                 f"<span style='color:{ui.WIN if won else ui.TEXT_2};font-weight:{700 if won else 400};"
+                 f"font-variant-numeric:tabular-nums;white-space:nowrap'>{100 * share:.1f}&nbsp;%</span></div>")
     return rows
 
 
@@ -233,34 +238,33 @@ def _disagree_panel(events: int, split: tuple | None, latest: pd.DataFrame, live
     where = f"{events} past majors" + (" + live event" if live else "")  # the same on every event's page
     head = (f"<div style='display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap'>"
             f"<b style='color:{ui.TEXT};font-size:0.9em'>When they disagreed</b>"
-            f"<span style='color:{ui.TEXT_2};font-size:0.78em'>{where}</span></div>")
+            f"<span style='color:{ui.TEXT_2};font-size:0.82em'>{where}</span></div>")
     if not split or not split[0]:
         return head + f"<div style='color:{ui.TEXT_2};font-size:0.82em;margin-top:8px'>No such match yet.</div>"
     k, pi_right, oom_right = split
-    # the side picking more winners in full colour, the other one muted (its number stays white)
-    pi_bg, oom_bg = (MODEL_COLOR, OOM_COLOR + "8c") if pi_right >= oom_right else (MODEL_COLOR + "8c", OOM_COLOR)
-    html = (head + f"<div style='display:flex;justify-content:space-between;margin-top:10px;font-size:0.76em;"
-            f"font-weight:600'><span style='color:{MODEL_COLOR}'>PI right</span>"
-            f"<span style='color:{OOM_COLOR}'>OoM right</span></div>"
-            f"<div style='display:flex;gap:3px;height:20px;border-radius:5px;overflow:hidden;margin-top:3px;"
-            f"font-size:0.85em;font-weight:700;font-variant-numeric:tabular-nums;color:{ui.TEXT}'>"
-            f"<div style='width:{100 * pi_right / k:.1f}%;background:{pi_bg};display:flex;"
-            f"align-items:center;padding-left:8px'>{pi_right}</div>"
-            f"<div style='flex:1;background:{oom_bg};display:flex;align-items:center;"
-            f"justify-content:flex-end;padding-right:8px'>{oom_right}</div></div>")
+
+    def side(name: str, colour: str, n: int, right: bool) -> str:  # the side's name, then its count big
+        return (f"<div style='display:flex;flex-direction:column;align-items:{'flex-end' if right else 'flex-start'};"
+                f"gap:2px'><span style='font-size:0.8em'>{_key(name + ' right', colour, False, ui.TEXT_2)}</span>"
+                f"<b style='color:{ui.TEXT};font-size:1.45em;line-height:1.1;font-variant-numeric:tabular-nums'>{n}</b>"
+                "</div>")
+    html = (head + "<div style='display:flex;justify-content:space-between;align-items:flex-end;margin-top:10px'>"
+            + side("PI", MODEL_COLOR, pi_right, False) + side("OoM", OOM_COLOR, oom_right, True) +
+            f"</div><div style='display:flex;gap:2px;height:8px;margin-top:7px'>"
+            f"<div style='width:{100 * pi_right / k:.1f}%;background:{MODEL_COLOR};border-radius:4px'></div>"
+            f"<div style='flex:1;background:{OOM_COLOR};border-radius:4px'></div></div>")
     if len(latest):
         rows = ""
         for r in latest.itertuples():
             who, colour = ("PI", MODEL_COLOR) if r.pi_right else ("OoM", OOM_COLOR)
             winner, loser = _name(r.winner) or "", _name(r.loser) or ""
             link = escape(f"{r.wiki_title}|{r.mode}|{int(r.round_order)}|{winner}", quote=True)
-            rows += (f"<div class='tc-split-row' data-open='{link}'><span class='tag' "
-                     f"style='color:{colour};background:{colour}26'>"
-                     f"{who} ✓</span><div><b>{escape(winner)}</b> beat "
+            rows += (f"<div class='tc-split-row' data-open='{link}'><span class='tag'>"
+                     f"{_key(who + ' ✓', colour)}</span><div><b>{escape(winner)}</b> beat "
                      f"{escape(loser)}<div class='sub'>{escape(_event_name(r.wiki_title))} · "
                      f"{escape(str(r.round_name))}</div></div><span class='go'>›</span></div>")
-        html += (f"<div style='color:{ui.TEXT_2};font-size:0.7em;font-weight:700;letter-spacing:.07em;"
-                 f"text-transform:uppercase;margin:16px 0 2px'>Latest</div>{rows}")
+        html += (f"<div style='color:{ui.TEXT_2};font-size:0.74em;font-weight:700;letter-spacing:.06em;"
+                 f"text-transform:uppercase;margin:16px 0 2px'>Latest · who was right</div>{rows}")
     return html
 
 
