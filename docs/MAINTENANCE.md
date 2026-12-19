@@ -38,6 +38,7 @@ Workspace: [dbc-2318ef7e-ac1e.cloud.databricks.com](https://dbc-2318ef7e-ac1e.cl
 | "Ask the data" space | **Genie** → [Darts](https://dbc-2318ef7e-ac1e.cloud.databricks.com/genie/rooms/01f1ddf6938b1cb19ccfe38d51512b61) |
 | Health of the data | App → **Data & Health**, or table `darts_gold.health_report` |
 | Quota usage | SQL Editor, table `system.billing.usage` (usage per day and product) |
+| Folders under **Workspace** → **Users** | Your own folder: `.bundle` (the deployed code of the job and the app; don't edit by hand), `darts-data-app/queries` (the saved "darts: …" queries), `Drafts` (new queries). A folder named `8a64e41d-…` belongs to the app's own identity ("app-4uix2t darts-performance-analyzer"): a copy of the code per deployment, kept by Databricks. A second folder with a long name is another built-in identity's: empty, protected by Databricks (it can't be deleted). Leave both as they are; their names come from Databricks and can't be changed. |
 
 ## How the daily refresh works
 
