@@ -36,10 +36,11 @@ def draw_strengths(draw: Draw, players: pd.DataFrame, strengths: pd.DataFrame, e
     """Strength for every first-round slot.
 
     players: player_key, player_name (all known players). strengths: player_key, strength (PI model, tracked
-    players). elo_now: player_key, elo (latest Elo, any player who met a tracked player).
+    players). elo_now: player_key, elo (latest Elo on PDC events, pipeline.estimate_elo).
     Untracked players get a strength predicted from their Elo (linear fit on tracked players); players with
     no Elo get the 5th percentile of tracked strength.
     """
+    strengths = strengths[["player_key", "strength"]]
     tracked = strengths.merge(elo_now, on="player_key", how="left").dropna()
     slope, intercept = np.polyfit(tracked["elo"], tracked["strength"], 1)
     fallback = strengths["strength"].quantile(FALLBACK_QUANTILE)

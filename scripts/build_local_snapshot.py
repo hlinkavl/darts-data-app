@@ -80,7 +80,7 @@ def load_orakel() -> tuple[pd.DataFrame, pd.DataFrame]:
     pm.loc[~(3 * pm.points / pm.darts).between(30, 140), ["points", "darts"]] = np.nan
     pm.loc[pm.checkouts_hit > pm.checkout_attempts, ["checkouts_hit", "checkout_attempts"]] = np.nan
     matches = pm.drop_duplicates("match_key")[["match_key", "match_date", "round", "winner_key", "loser_key", "is_major",
-                                              "winner_name", "loser_name", "tournament_name"]]
+                                              "winner_name", "loser_name", "tournament_name", "category"]]
     return pm, matches
 
 
@@ -164,7 +164,7 @@ def main() -> None:
     cal, draws = overview.season_calendar(pages[["title", "wikitext"]], events, majors, TODAY)
     current = index[index.is_current][["player_key", "strength_major", "pi", "pi_major", "effective_average", "avg_major", "form_major"]] \
         .rename(columns={"strength_major": "strength"})
-    elo_latest = run.elo_history.sort_values(["match_date", "match_key"]).groupby("player_key")["elo_post"].last().rename("elo").reset_index()
+    elo_latest = pipeline.latest_elo(pipeline.estimate_elo(matches, run.elo_params))
     outputs = overview.draw_outputs(
         cal, draws, players[["player_key", "player_name"]], current, elo_latest,
         strength_history=lambda: pipeline.StrengthHistory(pm, matches, coef["predictor"].tolist(), run.elo_params, rankings=rankings),

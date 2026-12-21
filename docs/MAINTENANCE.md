@@ -104,6 +104,9 @@ Catalog `workspace`, three schemas:
   the Order of Merit up, keeping only inputs that clearly help on majors: Order of Merit rank, average on majors,
   Major Run Points (approved exception: stable in 79.6 % instead of 80 %) and, during a tournament, the form at that
   event. Momentum and recent form left the model. Details: [Methodology](METHODOLOGY.md).
+- **Players without a PI (21 Dec 2026):** their estimate comes from an Elo rated on PDC events only. Women's Series,
+  WDF and regional tours rated their players on another scale (Lisa Ashton favourite against Dave Chisnall at the
+  World Championship 2027). The model's own Elo keeps all matches, so no PI changed.
 - **Public app (20 Nov 2026):** Databricks apps always need a sign-in, so the public app runs on Streamlit Community
   Cloud from a daily snapshot. "Ask the data" stays in the private app only.
 - **Not covered:** group stages (Grand Slam: predictions start from the last 16), the Premier League (a league), the

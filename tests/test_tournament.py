@@ -248,3 +248,34 @@ def test_draw_without_a_finals_bracket_gets_its_finals_from_the_sections():
     final = draw.rounds[-1]
     assert (final.name, final.first_to, final.unit) == ("Final", 7, "sets")
     assert final.matches[0].player_a == "Player 1" and final.matches[0].player_b is None  # section B not decided
+
+
+def test_chances_of_an_older_draw_logic_are_replayed_from_the_start():
+    """A fixed error: chances stored by an older draw logic are not kept; played matches are replayed from the
+    strengths at the event's start plus the form from the earlier matches, and stored ones of this logic are kept."""
+    from analytics import overview
+    from analytics.formats import match_probability
+    meta = {"wiki_title": "WC", "tournament_key": 1, "mode": "live", "first_to": 3, "unit": "sets"}
+    new = pd.DataFrame([{**meta, "round_order": 1, "slot": 0, "player_a": "A", "player_b": "C", "winner": "A", "p_a": 0.9},
+                        {**meta, "round_order": 1, "slot": 1, "player_a": "B", "player_b": "D", "winner": "B", "p_a": 0.9},
+                        {**meta, "round_order": 2, "slot": 0, "player_a": "A", "player_b": "B", "winner": "B", "p_a": 0.9}])
+    old = new.assign(p_a=0.39, winner=None, draw_logic=overview.DRAW_LOGIC - 1)
+    old_pred = pd.DataFrame({"wiki_title": "WC", "mode": "live", "player_name": ["A", "B", "C", "D"],
+                             "player_key": [1, 2, 3, 4], "strength": [9.0] * 4, "base_strength": [9.0] * 4,
+                             "form_level": [95.0] * 4, "draw_logic": overview.DRAW_LOGIC - 1})
+    assert overview.stale_events(new, old) == {"WC"}
+    assert overview.stale_events(new, old.assign(draw_logic=overview.DRAW_LOGIC)) == set()
+    day = pd.Timestamp("2026-12-11")
+    pm = pd.DataFrame({"match_key": [1, 2, 3, 3], "player_key": [1, 2, 1, 2], "opponent_key": [3, 4, 2, 1],
+                       "tournament_key": 1, "match_date": [day, day, day + pd.Timedelta(days=3), day + pd.Timedelta(days=3)],
+                       "round": ["First round", "First round", "Second round", "Second round"],
+                       "points": [330.0, 300.0, 240.0, 360.0], "darts": [9.0] * 4})
+    cal = pd.DataFrame({"wiki_title": ["WC"], "start_date": [day]})
+    replay = {"WC": pd.DataFrame({"player_name": ["A", "B", "C", "D"], "player_key": [1, 2, 3, 4],
+                                  "strength": [0.5, 0.2, 0.0, -1.0], "base_strength": [0.5, 0.2, 0.0, -1.0],
+                                  "form_level": [95.0, 95.0, np.nan, np.nan]})}
+    out = overview.prematch_chances(new, old, old_pred, pm, cal, 0.1, replay).set_index(["round_order", "slot"])["p_a"]
+    p = lambda s: match_probability(1 / (1 + np.exp(-s)), 3, "sets")  # noqa: E731
+    assert abs(out[(1, 0)] - p(0.5)) < 1e-12 and abs(out[(1, 1)] - p(1.2)) < 1e-12   # no earlier match: no form
+    s = (0.5 + 0.1 * (110 - 95) / 3) - (0.2 + 0.1 * (100 - 95) / 3)
+    assert abs(out[(2, 0)] - p(s)) < 1e-12

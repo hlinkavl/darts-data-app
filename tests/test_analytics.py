@@ -146,3 +146,23 @@ def test_form_at_a_running_event_for_the_simulation():
     level = pd.DataFrame({"player_key": [7, 8], "avg_major": [95.0, 95.0]})
     form = overview.event_form_now(pm, level, 5, "2026-12-11")
     assert abs(form[7] - 10 * 2 / 4) < 1e-9 and abs(form[8] - (-5) * 1 / 3) < 1e-9
+
+
+def test_estimate_elo_rates_pdc_events_only():
+    # Player 5 wins a closed pool (Women's Series) and loses at PDC events: only the PDC losses count.
+    from analytics import pipeline
+    rows = [(i, f"2025-01-{i:02d}", 5, 6, False, "0", "Women's Series 3") for i in range(1, 11)]
+    rows += [(20, "2025-02-01", 1, 5, False, "PT", "Players Championship 4"),
+             (21, "2025-02-02", 1, 5, False, "0", "Challenge Tour 7"),
+             (22, "2025-02-03", 1, 5, True, "MJ", "World Championship"),
+             (23, "2025-02-04", 5, 6, False, "MJ", "Womens World Matchplay")]
+    m = pd.DataFrame(rows, columns=["match_key", "match_date", "winner_key", "loser_key", "is_major", "category",
+                                    "tournament_name"])
+    assert elo.pdc_events(m).tolist() == [False] * 10 + [True] * 3 + [False]
+    est = pipeline.latest_elo(pipeline.estimate_elo(m, elo.EloParams(k=24))).set_index("player_key")["elo"]
+    assert est[5] < elo.INITIAL_RATING < est[1]
+    assert 6 not in est.index
+    full = pipeline.latest_elo(elo.run_elo(m.assign(match_date=pd.to_datetime(m.match_date)), elo.EloParams(k=24)))
+    assert full.set_index("player_key")["elo"][5] > elo.INITIAL_RATING
+    assert pipeline.latest_elo(pipeline.estimate_elo(m, elo.EloParams(k=24)), before="2025-02-03")["player_key"].tolist() == [1, 5]
+    assert 6 not in pipeline.latest_elo(pipeline.estimate_elo(m, elo.EloParams(k=24)))["player_key"].tolist()

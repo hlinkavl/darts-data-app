@@ -16,6 +16,21 @@ from .rounds import order_key
 
 INITIAL_RATING = 1500.0
 
+# PDC events, the pool the estimates for players without a PI are rated in: the tour, qualifiers, the majors and the
+# PDC's second tiers. Women's Series, WDF/BDO, MODUS, Seniors and regional tours are left out: their players mostly
+# play each other, so their ratings are on another scale (tested 21 Dec 2026: Lisa Ashton rated like a top-50 player
+# from 470 Women's Series wins; with PDC events only, untracked players' major matches are predicted better).
+PDC_CATEGORIES = {"PT", "PC", "ET", "MJ", "U", "WC", "WS", "WSD", "PCF", "WGP", "Q", "WYC"}
+PDC_SERIES = r"^(Challenge Tour|Development Tour|World Youth Championship)"
+
+
+def pdc_events(matches: pd.DataFrame) -> pd.Series:
+    """True for a match at a PDC event (category from the source, or a PDC second-tier series by name). Women's events
+    are out even under a PDC category (the Women's World Matchplay): women only, the same closed pool."""
+    name = matches["tournament_name"].fillna("").str.replace("&#039;", "'", regex=False)
+    pdc = matches["category"].isin(PDC_CATEGORIES) | matches["is_major"].astype(bool) | name.str.match(PDC_SERIES)
+    return pdc & ~name.str.contains("Women", case=False)
+
 
 @dataclass(frozen=True)
 class EloParams:

@@ -66,8 +66,9 @@ def season_calendar(pages: pd.DataFrame, events: pd.DataFrame, majors: dict, tod
 
 
 # Version of the draw logic (name matching, strengths). Raise it when that changes, so the stored backtests of the
-# active model are computed again once (2: names matched on letters only, Białecki and "Michael  Smith", Dec 2026).
-DRAW_LOGIC = 2
+# active model are computed again once (2: names matched on letters only, Białecki and "Michael  Smith", Dec 2026;
+# 3: players without a PI estimated from an Elo on PDC events only, 21 Dec 2026).
+DRAW_LOGIC = 3
 BACKTEST_TABLES = {"tournament_predictions": "predictions", "tournament_draw_matches": "draw_matches",
                    "tournament_backtest_matches": "bt_matches", "tournament_backtest_summary": "bt_summary"}
 
@@ -273,9 +274,32 @@ def form_before(player_matches: pd.DataFrame, player_key, opponent_key, tourname
     return float((avg - level) * n / (n + EVENT_FORM_SHRINK))
 
 
+def replay_strengths(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, history, titles) -> dict[str, pd.DataFrame]:
+    """For each event in `titles`: every player's strength at the event's start (history: pipeline.StrengthHistory,
+    no look-ahead) and their usual level then (form_level). prematch_chances replays played matches from these."""
+    out = {}
+    for c in cal[cal["wiki_title"].isin(set(titles))].itertuples():
+        if pd.isna(c.start_date) or c.wiki_title not in draws:
+            continue
+        strengths, elo_now = history.at(c.start_date)
+        slots = tournament.draw_strengths(draws[c.wiki_title], players, strengths, elo_now)
+        level = history.levels.get(pd.Timestamp(c.start_date), pd.Series(dtype=float))
+        out[c.wiki_title] = slots.assign(form_level=slots["player_key"].map(level), base_strength=slots["strength"])
+    return out
+
+
+def stale_events(new: pd.DataFrame, old: pd.DataFrame | None) -> set[str]:
+    """Running events with played matches whose stored chances come from an older draw logic (or none at all)."""
+    played = new[(new["mode"] == "live") & new["winner"].map(lambda w: isinstance(w, str) and bool(w.strip()))]
+    if old is None or old.empty or "draw_logic" not in old.columns:
+        return set(played["wiki_title"])
+    fresh = set(old.loc[old["draw_logic"] == DRAW_LOGIC, "wiki_title"])
+    return set(played["wiki_title"]) - fresh
+
+
 def prematch_chances(new: pd.DataFrame, old: pd.DataFrame | None, old_predictions: pd.DataFrame | None = None,
                      player_matches: pd.DataFrame | None = None, cal: pd.DataFrame | None = None,
-                     beta_event: float | None = None) -> pd.DataFrame:
+                     beta_event: float | None = None, replay: dict[str, pd.DataFrame] | None = None) -> pd.DataFrame:
     """Every played match of a running event shows its chance from before it was played; recomputed from today's
     PI it would already include its own result.
 
@@ -285,27 +309,40 @@ def prematch_chances(new: pd.DataFrame, old: pd.DataFrame | None, old_prediction
       (`old_predictions`: the previous darts_gold.tournament_predictions, base_strength and form_level) plus
       beta_event x the form at this event from all the player's earlier matches of the event, earlier rounds of the
       same day included. Without those, the previous refresh's strengths as they were.
+    - Stored by an older draw logic (a fixed error): neither is kept; the match is replayed round by round from the
+      strengths at the event's start (`replay`, see replay_strengths) plus the form from the earlier matches.
     """
-    if old is None or old.empty or new.empty or "p_a" not in old.columns:
+    if "draw_logic" in getattr(old, "columns", []):
+        old = old[old["draw_logic"] == DRAW_LOGIC]
+    if old_predictions is not None and "draw_logic" in old_predictions.columns:
+        old_predictions = old_predictions[old_predictions["draw_logic"] == DRAW_LOGIC]
+    if new.empty or ((old is None or old.empty or "p_a" not in old.columns) and not replay):
         return new
-    keys = ["wiki_title", "round_order", "slot", "player_a", "player_b"]
-    prev = (old[old["mode"].isin(["live", "pre-tournament"]) & old["p_a"].notna()]
-            .sort_values("mode")  # 'live' before 'pre-tournament': the later value wins
-            .drop_duplicates(keys)[keys + ["p_a"]].rename(columns={"p_a": "_p_before"}))
-    out = new.merge(prev, on=keys, how="left")
+    out = new.copy()
     played = (out["mode"] == "live") & out["winner"].map(lambda w: isinstance(w, str) and bool(w.strip()))
-    keep = played & out["_p_before"].notna()
-    out.loc[keep, "p_a"] = out.loc[keep, "_p_before"]
-    out = out.drop(columns="_p_before")
+    keep = pd.Series(False, index=out.index)
+    if old is not None and not old.empty and "p_a" in old.columns:
+        keys = ["wiki_title", "round_order", "slot", "player_a", "player_b"]
+        prev = (old[old["mode"].isin(["live", "pre-tournament"]) & old["p_a"].notna()]
+                .sort_values("mode")  # 'live' before 'pre-tournament': the later value wins
+                .drop_duplicates(keys)[keys + ["p_a"]].rename(columns={"p_a": "_p_before"}))
+        before = out[keys].merge(prev, on=keys, how="left")["_p_before"].set_axis(out.index)
+        keep = played & before.notna()
+        out.loc[keep, "p_a"] = before[keep]
 
     missing = played & ~keep
-    if not missing.any() or old_predictions is None or old_predictions.empty:
+    has_old = old_predictions is not None and not old_predictions.empty
+    if not missing.any() or not (has_old or replay):
         return out
-    op = old_predictions[old_predictions["mode"].isin(["live", "pre-tournament"])]
+    op = (old_predictions[old_predictions["mode"].isin(["live", "pre-tournament"])] if has_old
+          else pd.DataFrame(columns=["wiki_title", "player_name"]))
     starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"]))) if cal is not None else {}
     for i in out.index[missing]:
         m = out.loc[i]
-        ev = op[op["wiki_title"] == m["wiki_title"]].drop_duplicates("player_name").set_index("player_name")
+        ev = op[op["wiki_title"] == m["wiki_title"]]
+        if ev.empty and replay and m["wiki_title"] in replay:
+            ev = replay[m["wiki_title"]].dropna(subset=["player_name"])
+        ev = ev.drop_duplicates("player_name").set_index("player_name")
         if m["player_a"] not in ev.index or m["player_b"] not in ev.index:
             continue
         a, b = ev.loc[m["player_a"]], ev.loc[m["player_b"]]

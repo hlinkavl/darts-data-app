@@ -139,9 +139,11 @@ class StrengthHistory:
         matches = matches.assign(match_date=pd.to_datetime(matches["match_date"]))
         self.history = elo.run_elo(matches, elo_params)
         self.major_history = elo.run_elo(matches[matches["is_major"].astype(bool)], elo_params)
+        self.estimate_history = estimate_elo(matches, elo_params)
         feats = features.point_in_time_features(player_matches, self.history, rankings, self.major_history)
         self.pairs = model.build_pairs(feats, predictors)
         self.tracked = sorted(player_matches["player_key"].unique())
+        self.levels: dict[pd.Timestamp, pd.Series] = {}
 
     def at(self, as_of) -> tuple[pd.DataFrame, pd.DataFrame]:
         as_of = pd.Timestamp(as_of)
@@ -150,9 +152,24 @@ class StrengthHistory:
         per_unit = model.fit_logit(train, self.predictors, scale).params[self.predictors] / scale[self.predictors]
         snap = features.features_as_of(self.player_matches, self.history, as_of, self.tracked, self.rankings,
                                        self.major_history).dropna(subset=self.predictors)
+        if "avg_major" in snap.columns:  # the usual level the form at an event is measured against
+            self.levels[as_of] = snap.set_index("player_key")["avg_major"]
         player_preds = [c for c in self.predictors if c not in features.NOT_IN_PI]
         strengths = pd.DataFrame({"player_key": snap["player_key"],
                                   "strength": (snap[player_preds] * per_unit[player_preds]).sum(axis=1)})
-        before = self.history[pd.to_datetime(self.history["match_date"]) < as_of].sort_values(["match_date", "match_key"])
-        elo_now = before.groupby("player_key")["elo_post"].last().rename("elo").reset_index()
-        return strengths, elo_now
+        return strengths, latest_elo(self.estimate_history, before=as_of)
+
+
+def estimate_elo(matches: pd.DataFrame, elo_params: elo.EloParams) -> pd.DataFrame:
+    """The Elo that players without a PI are estimated from in a draw: PDC events only (elo.pdc_events). The model's
+    own Elo (features, burn-in) keeps all matches, so this changes no PI."""
+    matches = matches.assign(match_date=pd.to_datetime(matches["match_date"]))
+    return elo.run_elo(matches[elo.pdc_events(matches)], elo_params)
+
+
+def latest_elo(history: pd.DataFrame, before=None) -> pd.DataFrame:
+    """Each player's rating after their last match (before a date, if given): player_key, elo."""
+    if before is not None:
+        history = history[pd.to_datetime(history["match_date"]) < pd.Timestamp(before)]
+    last = history.sort_values(["match_date", "match_key"]).groupby("player_key")["elo_post"].last()
+    return last.rename("elo").reset_index()

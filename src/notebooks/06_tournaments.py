@@ -52,9 +52,6 @@ def active_version() -> str:
     return spark.sql("SELECT max(version) FROM darts_gold.pi_coefficients").first()[0]
 
 version = active_version()
-elo_history = spark.sql(f"SELECT * FROM darts_gold.elo_history WHERE version = '{version}'").toPandas()
-elo_latest = (elo_history.sort_values(["match_date", "match_key"]).groupby("player_key")["elo_post"].last()
-              .rename("elo").reset_index())
 predictors = spark.sql(f"SELECT predictor FROM darts_gold.pi_coefficients WHERE version = '{version}'").toPandas()["predictor"].tolist()
 elo_row = spark.sql(f"SELECT k, major_multiplier FROM darts_gold.pi_elo_tuning WHERE version = '{version}' AND selected").first()
 elo_params = elo.EloParams(float(elo_row.k), float(elo_row.major_multiplier))
@@ -90,7 +87,10 @@ player_matches = spark.sql("""
            score_for, score_against
     FROM darts_silver.player_matches
 """).toPandas()
-matches = spark.sql("SELECT match_key, match_date, round, winner_key, loser_key, is_major FROM darts_silver.matches").toPandas()
+matches = spark.sql("SELECT match_key, match_date, round, winner_key, loser_key, is_major, category, tournament_name "
+                    "FROM darts_silver.matches").toPandas()
+# Players without a PI are estimated from an Elo rated on PDC events only (elo.pdc_events), with the model's settings.
+elo_latest = pipeline.latest_elo(pipeline.estimate_elo(matches, elo_params))
 rankings = spark.sql("SELECT snapshot_date, player_key, rank FROM darts_silver.rankings").toPandas()
 
 # Backtests of finished majors only change with the model or the draw logic: reuse the ones of the active version.
@@ -109,9 +109,16 @@ event_adjust = None
 if beta_event is not None:
     def event_adjust(c):
         return beta_event * overview.event_form_now(player_matches, current, c.tournament_key, c.start_date)
+_history = []
+def strength_history():
+    """Built once, on first use (backtests, replays): Elo and the features over all matches take a few minutes."""
+    if not _history:
+        _history.append(pipeline.StrengthHistory(player_matches, matches, predictors, elo_params, rankings=rankings))
+    return _history[0]
+
 outputs = overview.draw_outputs(
     cal, draws, players, current, elo_latest,
-    strength_history=lambda: pipeline.StrengthHistory(player_matches, matches, predictors, elo_params, rankings=rankings),
+    strength_history=strength_history,
     today=today, previous=previous, event_adjust=event_adjust)
 # A played match keeps its chance from before it was played (today's PI already includes its result).
 # A match decided between two refreshes (several rounds in one day): the previous refresh's strengths plus the
@@ -119,9 +126,13 @@ outputs = overview.draw_outputs(
 if "tournament_draw_matches" in outputs and spark.catalog.tableExists("darts_gold.tournament_draw_matches"):
     old_predictions = (spark.table("darts_gold.tournament_predictions").where("mode != 'backtest'").toPandas()
                        if spark.catalog.tableExists("darts_gold.tournament_predictions") else None)
+    old_draw_matches = spark.table("darts_gold.tournament_draw_matches").toPandas()
+    # Chances stored by an older draw logic (a fixed error) are replayed from the strengths at the event's start.
+    stale = overview.stale_events(outputs["tournament_draw_matches"], old_draw_matches)
+    replay = overview.replay_strengths(cal, draws, players, strength_history(), stale) if stale else None
+    print("replayed round by round:", sorted(stale) or "none")
     outputs["tournament_draw_matches"] = overview.prematch_chances(
-        outputs["tournament_draw_matches"], spark.table("darts_gold.tournament_draw_matches").toPandas(),
-        old_predictions, player_matches, cal, beta_event)
+        outputs["tournament_draw_matches"], old_draw_matches, old_predictions, player_matches, cal, beta_event, replay)
 # Both players' Order of Merit rank before the event: the app compares the model's picks with the ranking's.
 if "tournament_draw_matches" in outputs:
     outputs["tournament_draw_matches"] = overview.add_oom_ranks(outputs["tournament_draw_matches"], cal, rankings, players)
