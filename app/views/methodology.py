@@ -247,25 +247,30 @@ def render() -> None:
     st.divider()
     st.subheader("Players without a PI")
     st.markdown(f"<p style='color:{ui.TEXT_2};margin-top:-6px'>Every player in a draw needs a strength, so the model "
-                "can give each match a chance. Qualifiers and newcomers often have no PI yet.</p>",
+                "can give each match a chance. Qualifiers, newcomers and players outside the top 150 have no PI.</p>",
                 unsafe_allow_html=True)
-    _facts([("🎯", "PI", "5 or more major matches: the player's own PI, as in the rankings."),
+    _facts([("🎯", "PI", "In the top 150 of the Order of Merit with 5 or more major matches: the player's own PI, "
+             "as in the rankings."),
             ("📈", "est. PI from Elo",
-             "Fewer major matches: a strength estimated from the player's Elo rating, shown as est. PI in the match "
-             "cards."),
-            ("❔", "No data", "No result against a tracked player at all: a low default, as weak as the bottom 5 % "
-             "of tracked players.")])
+             "Everyone else with results at PDC events (qualifiers, newcomers, players who dropped out of the top "
+             "150): a strength estimated from their Elo rating, shown as est. PI in the match cards."),
+            ("❔", "No data", "No match at a PDC event in our data: a low default, as weak as the bottom 5 % of "
+             "tracked players.")])
     with st.expander("More about the Elo estimate"):
         st.markdown(
             "**Elo** is a rating built from results only. Everyone starts at 1,500; a win moves points from the loser "
-            "to the winner, and beating a stronger player earns more than beating a weaker one. It counts every PDC "
-            "match in our data against a player we track.\n\n"
-            "For the tracked players the model knows both their strength and their Elo, so it learns how Elo turns "
-            "into strength (a straight-line fit) and applies that to the others. On the PI scale this gives the "
-            "*est. PI* in the match cards, e.g. *est. PI 3.5* for a qualifier with good results against tracked "
-            "players.\n\n"
-            "An estimate rests on fewer matches than a real PI, so it is less certain, especially for a player with "
-            "only a few results against tracked players.")
+            "to the winner, and beating a stronger player earns more than beating a weaker one.\n\n"
+            "**Only PDC events count:** the Pro Tour, the qualifiers and Q-School, the majors, and the Challenge and "
+            "Development Tours. Other circuits (the Women's Series, WDF events, MODUS, the Seniors, regional tours) "
+            "are left out, because their players mostly play each other, so a rating earned there is on another "
+            "scale. Counting them made Lisa Ashton, with 470 Women's Series wins, look like a top-50 player and the "
+            "favourite against Dave Chisnall at the World Championship 2027 (fixed on 21 Dec 2026).\n\n"
+            "The model knows both the strength and the Elo of the tracked players, so it learns how Elo turns into "
+            "strength (a straight-line fit) and applies that to everyone else. On the PI scale this is the "
+            "*est. PI* in the match cards.\n\n"
+            "Since November 2026 new results come only from the majors, so a qualifier's Elo rests on PDC matches up "
+            "to the end of October 2026 plus any majors since. An estimate rests on fewer matches than a real PI, so "
+            "it is less certain, especially for a player with only a few PDC matches.")
 
     st.divider()
     st.subheader("How the model was built")

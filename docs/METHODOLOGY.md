@@ -172,22 +172,24 @@ to win a single leg. A player with PI 7.0 against one with 5.0:
 **The draw** comes from the event's Wikipedia page, with each round's format. Every player gets a strength: tracked
 players from their PI, others estimated from their Elo, and players without any data a low default.
 
-**Players without a PI** (fewer than 5 major matches, as most qualifiers) get a strength estimated from their
-**Elo rating**: a rating from results only (everyone starts at 1,500; a win takes points from the loser, more for
-beating a stronger player), built from every match in our data at a **PDC event**: the tour, the qualifiers, the
-majors, the Challenge and Development Tours. For tracked players both numbers are known, so a straight-line fit
-from Elo to strength carries over to the others.
+**Players without a PI** (outside the top 150, or fewer than 5 major matches: most qualifiers) get a strength
+estimated from their **Elo rating**: a rating from results only (everyone starts at 1,500; a win takes points from
+the loser, more for beating a stronger player). For tracked players both numbers are known, so a straight-line fit
+from Elo to strength carries over to the others. The app shows it on the PI scale as *est. PI*. A player without any
+match at a PDC event in our data gets the strength of the bottom 5 % of tracked players. At the World Championship
+2027 about a third of the field had an estimate instead of a PI. An estimate rests on fewer matches, so it is less
+certain than a PI.
 
-Other circuits (the Women's Series, WDF events, MODUS, the Seniors, regional tours) are left out since 21 Dec 2026.
-Their players mostly play each other, so a rating earned there is on another scale: Lisa Ashton, with 470 wins in
-the Women's Series, was rated like a top-50 player and made the favourite against Dave Chisnall (61 %) at the World
-Championship 2027. Rated on PDC events only, her estimate is the same as her last PI. In the test (2025 – Oct 2026,
-untracked against tracked players) this predicts better on the majors (log loss 0.574 vs 0.589) and clearly better
-for players who play mostly elsewhere (0.523 vs 0.534, better in 98 % of resamples); for tour regulars on floor
-events the other circuits helped slightly, but the estimate is only used on the majors. The app shows it on the
-PI scale as *est. PI*. A player with no data at all gets the strength of the bottom 5 % of tracked players. At the
-World Championship 2027 about a third of the field had an estimate instead of a PI. An estimate rests on fewer
-matches, so it is less certain than a PI.
+**Only PDC events count** for this Elo: the tour, the qualifiers and Q-School, the majors, the Challenge and
+Development Tours. Other circuits (the Women's Series and other women's events, WDF events, MODUS, the Seniors,
+regional tours) are left out since 21 Dec 2026. Their players mostly play each other, so a rating earned there is on
+another scale: Lisa Ashton, with 470 wins in the Women's Series, was rated like a top-50 player and made the favourite
+against Dave Chisnall (61 %) at the World Championship 2027. Rated on PDC events only, her estimate equals her last
+PI. In the test (2025 – Oct 2026, untracked against tracked players) this predicts better on the majors (log loss
+0.574 vs 0.589) and clearly better for players who play mostly elsewhere (0.523 vs 0.534, better in 98 % of
+resamples); for tour regulars on floor events the other circuits helped slightly, but the estimate is only used on
+the majors. Since November 2026 new results come only from the majors, so a qualifier's Elo rests on PDC matches up
+to the end of October 2026 plus any majors since.
 
 **The simulation** plays the whole draw 10,000 times with each match's chance in its round's format. How often a
 player reaches each round gives the chances shown in the app. During an event, played matches are fixed and only

@@ -841,8 +841,8 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                     unsafe_allow_html=True)
         shown_est = any(_name(x) in (est or {}) for m in group for x in (m.player_a, m.player_b))
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar."
-                   + (" est. PI: a player without a PI of their own (too few major matches), estimated from their Elo "
-                      "rating; see Methodology." if shown_est else ""))
+                   + (" est. PI: a player without a PI of their own (outside the top 150 or too few major matches), "
+                      "estimated from their Elo rating at PDC events; see Methodology." if shown_est else ""))
     else:
         if facts_html:
             st.markdown(facts_html.replace("flex-end", "flex-start"), unsafe_allow_html=True)
