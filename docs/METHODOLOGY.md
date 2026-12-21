@@ -191,6 +191,14 @@ resamples); for tour regulars on floor events the other circuits helped slightly
 the majors. Since November 2026 new results come only from the majors, so a qualifier's Elo rests on PDC matches up
 to the end of October 2026 plus any majors since.
 
+The fix changed the favourite in few matches, and the result is mixed. At the World Championship 2027 it changed
+the favourite in 5 played matches and was right in 3 (all three against women: Ashton, Sherrock, Hayter); the
+favourite there won 70.8 % instead of 69.4 % (log loss 0.551 instead of 0.562). In the backtests below it changed the
+favourite in 6 matches, all at the World Championship 2026 and mostly against regional qualifiers (Motomu Sakai, Adam
+Sevada, Jonny Tata), and was right in 2: these players were stronger than their PDC results alone showed. The
+backtests' favourite rate went from 69.8 % to 69.4 %. Both changes are within noise; the World Championship 2027 played
+matches were recomputed with the fix (strength at the start plus the form at the event, round by round).
+
 **The simulation** plays the whole draw 10,000 times with each match's chance in its round's format. How often a
 player reaches each round gives the chances shown in the app. During an event, played matches are fixed and only
 the rest is simulated again, with every player's form at this event added to their strength. The app updates once a
@@ -208,13 +216,13 @@ stages, the Premier League (a league), the UK Open draw and the 96-player World 
 Every finished major is predicted again as if before its first dart: strengths and weights from earlier matches
 only. Thirteen majors of 2025–2026, 529 matches:
 
-- the pre-match favourite won **69.8 %** of matches; the higher-ranked player in the Order of Merit won 66.7 %;
-- the two picked different favourites in only 48 matches; there the model was right 32 times, the Order of
-  Merit 16 times (the whole gap of 3.0 percentage points comes from these);
-- adjusting to each round's format makes the chances more accurate (log loss 0.601 → 0.596);
+- the pre-match favourite won **69.4 %** of matches; the higher-ranked player in the Order of Merit won 66.7 %;
+- the two picked different favourites in only 46 matches; there the model was right 30 times, the Order of
+  Merit 16 times (the whole gap of 2.6 percentage points comes from these);
+- adjusting to each round's format makes the chances more accurate (log loss 0.602 → 0.598);
 - the title favourite won **6 of the 13** events.
 
-**Replayed round by round.** The same 529 matches, each predicted as the live mode would have done it: the strength
+**Replayed round by round** (computed on 1 Dec 2026, before the Elo fix below). The same 529 matches, each predicted as the live mode would have done it: the strength
 before the event plus the form at the event from the earlier rounds, with the form's weight fitted on earlier matches
 only. The favourite then won **70.5 %** (72.0 % from the second round on, 66.5 % for the Order of Merit) and the log
 loss fell from 0.596 to 0.591. The form changed the favourite in 28 matches and was right in 16 of them. The gain
@@ -227,13 +235,13 @@ finished majors, because the Order of Merit cannot update during an event either
 
 | Event | Matches | Favourite won | Champion | Champion's chance before the event (rank) |
 |---|---|---|---|---|
-| Players Championship Finals 2026 | 63 | 59 % | Martin Schindler | 0.9 % (17) |
+| Players Championship Finals 2026 | 63 | 59 % | Martin Schindler | 0.9 % (16) |
 | Grand Slam 2026 (knockout stage) | 15 | 67 % | Gerwyn Price | 10.3 % (3) |
 | European Championship 2026 | 31 | 58 % | Ross Smith | 2.2 % (7) |
 | World Series Finals 2026 | 31 | 74 % | Ross Smith | 0.7 % (13) |
 | World Grand Prix 2026 | 31 | 77 % | Luke Humphries | 14.7 % (2) |
 | World Matchplay 2026 | 30 | 83 % | Luke Littler | 53.2 % (1) |
-| World Championship 2026 | 126 | 75 % | Luke Littler | 67.4 % (1) |
+| World Championship 2026 | 126 | 73 % | Luke Littler | 67.2 % (1) |
 | Players Championship Finals 2025 | 63 | 70 % | Luke Littler | 39.6 % (1) |
 | Grand Slam 2025 (knockout stage) | 15 | 73 % | Luke Littler | 53.4 % (1) |
 | European Championship 2025 | 31 | 61 % | Gian van Veen | 3.0 % (7) |
