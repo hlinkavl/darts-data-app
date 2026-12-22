@@ -312,3 +312,17 @@ def test_a_kept_chance_gets_its_form_and_the_chance_without_it():
     assert abs(match_probability(1 / (1 + np.exp(-s)), 3, "sets") - 0.47) < 1e-3
     r1 = out.loc[(1, 0)]                                                 # nothing before it; C outside the top 150
     assert r1["form_a"] == 0 and r1["form_b"] == 0 and abs(r1["p_a_pi"] - r1["p_a"]) < 1e-3
+
+
+def test_a_later_round_spelling_is_aligned_with_the_first_round():
+    m = bracket.Match
+    rounds = [bracket.Round("First round", 3, "sets", [m(0, "Ross Smith", "Rusty-Jake Rodriguez", score_a=3, score_b=1),
+                                                       m(1, "Rob Owen", "David Cameron", score_a=3, score_b=0),
+                                                       m(2, "Rob Smith", "Ross Smith"), m(3, "Robert Snow", "Ian White")]),
+              bracket.Round("Second round", 3, "sets", [m(0, "Ross Smith", "Robert Owen", score_a=1, score_b=3),
+                                                        m(1, "Robert Smith", "Bob Snow")])]
+    bracket._align_names(rounds)
+    final = rounds[1].matches
+    assert (final[0].player_b, final[0].winner) == ("Rob Owen", "Rob Owen")
+    assert final[1].player_a == "Robert Smith"   # both feeder players fit: left as it is
+    assert final[1].player_b == "Bob Snow"       # another first initial: left as it is

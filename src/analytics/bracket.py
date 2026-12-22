@@ -251,6 +251,13 @@ def _missing_finals(sections: list[dict], wikitext: str) -> list[dict]:
 def build_draw(title: str, wikitext: str) -> Draw | None:
     """Combine section brackets and the finals bracket into one draw, or None if no supported draw exists.
     Empty first-round slots (byes) are kept as None; the other player goes through."""
+    draw = _build_draw(title, wikitext)
+    if draw is not None:
+        _align_names(draw.rounds)
+    return draw
+
+
+def _build_draw(title: str, wikitext: str) -> Draw | None:
     blocks = [b for b in parse_blocks(wikitext) if b["byes"] or b["rounds"]]
     if not blocks or any(b["byes"] for b in blocks):
         return None
@@ -287,6 +294,29 @@ def build_draw(title: str, wikitext: str) -> Draw | None:
             match.slot = k
         rounds.append(merged)
     return Draw(title, rounds + finals[0]["rounds"])
+
+
+def _align_names(rounds: list[Round]) -> None:
+    """One spelling per player through the draw: a later round may write a name differently ("Rob Owen" in the
+    first round, "Robert Owen" in the second, 2027 World Championship). Matches 2k and 2k+1 of a round feed match k
+    of the next; a name that is not one of its feeder's two players takes the spelling of the feeder's player with
+    the same surname and first initial (left as it is when none or both fit)."""
+    def short(name):
+        parts = name.split()
+        return normalize_name(parts[-1]), normalize_name(parts[0])[:1]
+
+    for prev, rnd in zip(rounds, rounds[1:]):
+        for m in rnd.matches:
+            for side, k in (("player_a", 2 * m.slot), ("player_b", 2 * m.slot + 1)):
+                name = getattr(m, side)
+                if not name or k >= len(prev.matches):
+                    continue
+                feeder = [x for x in (prev.matches[k].player_a, prev.matches[k].player_b) if x]
+                if name in feeder:
+                    continue
+                same = [x for x in feeder if short(x) == short(name)]
+                if len(same) == 1:
+                    setattr(m, side, same[0])
 
 
 # Letters Unicode does not decompose into a base letter + accent (NFKD would drop them): Białecki = Bialecki.
