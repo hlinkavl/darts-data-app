@@ -718,11 +718,12 @@ def _estimates(preds: pd.DataFrame) -> dict[str, str]:
             for name, st_ in zip(est["player_name"], strength) if pd.notna(st_)}
 
 
-def _match_card(m, photos: dict, est: dict | None = None) -> str:
+def _match_card(m, photos: dict, est: dict | None = None, pi_alone: bool = False) -> str:
     """A compact card: one row per player (photo, name, and at the right the chance, or the score once played), then
     the pre-match chance as a thin bar; a played match shows its pre-match numbers over the bar. The photo's ring
     has the player's colour in the bar (blue on top, orange below). est: a player without a PI shows the estimate
-    from their Elo next to the name ("est. PI 3.5")."""
+    from their Elo next to the name ("est. PI 3.5"). pi_alone: the chances from the PIs alone, without the form at
+    this event (the card's form line stays)."""
     est = est or {}
     winner = _name(m.winner)
     played = winner is not None
@@ -742,6 +743,8 @@ def _match_card(m, photos: dict, est: dict | None = None) -> str:
                 f"{right}</span></div>")
 
     p = m.p_a if pd.notna(m.p_a) else None
+    if pi_alone and _has_form(m):
+        p = float(m.p_a_pi)
     chance = ""
     if p is not None:  # an open match has its chances next to the names; a played one keeps them over the bar
         chance = ((f"<div style='display:flex;justify-content:space-between;align-items:baseline;margin-top:6px;"
@@ -755,7 +758,7 @@ def _match_card(m, photos: dict, est: dict | None = None) -> str:
     return (f"<div style='border:1px solid {ui.GRID};border-radius:10px;padding:8px 10px;background:#20201f'>"
             + row(m.player_a, m.seed_a, m.score_a, p, ui.SERIES[0])
             + row(m.player_b, m.seed_b, m.score_b, 1 - p if p is not None else None, ui.SERIES[1]) + chance
-            + _form_lines(m, p) + "</div>")
+            + _form_line(m) + "</div>")
 
 
 FORM_SHOWN = 0.05  # average points: below this the form changed nothing worth a line
@@ -768,9 +771,9 @@ def _has_form(m) -> bool:
             and max(abs(float(f_a)), abs(float(f_b))) >= FORM_SHOWN)
 
 
-def _form_lines(m, p) -> str:
+def _form_line(m) -> str:
     """Under the bar: each player's form at this event (average points above or below the usual level, shrunk as in
-    the model) and the first player's chance from the PIs alone next to the one with the form."""
+    the model)."""
     if not _has_form(m):
         return ""
     def one(name, f):
@@ -778,11 +781,8 @@ def _form_lines(m, p) -> str:
         color = ui.WIN if f >= FORM_SHOWN else (ui.LOSS if f <= -FORM_SHOWN else ui.TEXT_2)
         shown = f"{f:+.1f}" if abs(f) >= FORM_SHOWN else "0.0"  # no "-0.0"
         return f"{escape(_name(name).split(' ', 1)[-1])} <b style='color:{color}'>{shown}</b>"
-    surname = escape(_name(m.player_a).split(" ", 1)[-1])
-    return (f"<div style='margin-top:6px;font-size:0.78em;color:{ui.TEXT_2};line-height:1.45'>"
-            f"<div>Form here: {one(m.player_a, m.form_a)} · {one(m.player_b, m.form_b)}</div>"
-            f"<div>{surname}: PI alone {ui.pct(float(m.p_a_pi))} → with form <b style='color:{ui.TEXT}'>"
-            f"{ui.pct(p)}</b></div></div>")
+    return (f"<div style='margin-top:6px;font-size:0.78em;color:{ui.TEXT_2}'>"
+            f"Form here: {one(m.player_a, m.form_a)} · {one(m.player_b, m.form_b)}</div>")
 
 
 def _upcoming_info() -> dict:
@@ -854,8 +854,12 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                        key=lambda m: (pd.Timestamp(start[id(m)]) if start[id(m)] is not None and pd.notna(start[id(m)])
                                       else pd.Timestamp.max, m.slot))
         group = open_ or played
-        # One row under the pickers: the switch on the left, the round's facts on the right (stacked on a phone).
-        c_view, c_facts = st.columns([3, 2], vertical_alignment="center")
+        # One row under the pickers: the switches on the left, the round's facts on the right (stacked on a phone).
+        has_form = any(_has_form(m) for m in shown)
+        if has_form:
+            c_view, c_chance, c_facts = st.columns([3, 2, 2], vertical_alignment="center")
+        else:
+            (c_view, c_facts), c_chance = st.columns([3, 2], vertical_alignment="center"), None
         if open_ and played:
             counts = {"open": len(open_), "played": len(played)}
             names = {"open": "Still to play", "played": "Played"}
@@ -863,9 +867,14 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                                             format_func=lambda k: f"{names[k]} · {counts[k]}",
                                             key=f"draw_view_{event_key}_{r.round_order}") or "open"
             group = open_ if view == "open" else played
+        pi_alone = False
+        if has_form:  # the chances with the form at this event (as the model plays them) or from the PIs alone
+            pi_alone = c_chance.segmented_control(
+                "Chances", ["form", "pi"], default="form", label_visibility="collapsed",
+                format_func={"form": "With form", "pi": "PI alone"}.get, key=f"draw_chance_{event_key}") == "pi"
         if facts_html:
             c_facts.markdown(facts_html, unsafe_allow_html=True)
-        st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos, est) for m in group)}</div>",
+        st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos, est, pi_alone) for m in group)}</div>",
                     unsafe_allow_html=True)
         shown_est = any(_name(x) in (est or {}) for m in group for x in (m.player_a, m.player_b))
         shown_form = any(_has_form(m) for m in group)
@@ -874,7 +883,8 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                       "estimated from their Elo rating at PDC events; see Methodology." if shown_est else "")
                    + (" Form here: the player's 3-dart average in their earlier matches of this event against their "
                       "usual level, in average points; one match counts a third, two a half (see Methodology)."
-                      if shown_form else ""))
+                      if shown_form else "")
+                   + (" PI alone: the chances without the form, from the two PIs only." if pi_alone else ""))
     else:
         if facts_html:
             st.markdown(facts_html.replace("flex-end", "flex-start"), unsafe_allow_html=True)
