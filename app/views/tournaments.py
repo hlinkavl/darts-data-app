@@ -868,10 +868,9 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                                             key=f"draw_view_{event_key}_{r.round_order}") or "open"
             group = open_ if view == "open" else played
         pi_alone = False
-        if has_form:  # the chances with the form at this event (as the model plays them) or from the PIs alone
-            pi_alone = c_chance.segmented_control(
-                "Chances", ["form", "pi"], default="form", label_visibility="collapsed",
-                format_func={"form": "With form", "pi": "PI alone"}.get, key=f"draw_chance_{event_key}") == "pi"
+        if has_form:  # the chances with the form at this event (as the model plays them) or from the PIs alone;
+            # an on/off switch, so it does not read as a second filter next to the matches' switch
+            pi_alone = c_chance.toggle("Chances from PI alone", key=f"draw_chance_{event_key}")
         if facts_html:
             c_facts.markdown(facts_html, unsafe_allow_html=True)
         st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos, est, pi_alone) for m in group)}</div>",
