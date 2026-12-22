@@ -92,7 +92,8 @@ def event_form_now(player_matches: pd.DataFrame, level: pd.DataFrame, tournament
 def draw_outputs(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, current: pd.DataFrame,
                  elo_latest: pd.DataFrame, strength_history: Callable[[], object], today: date,
                  previous: dict[str, pd.DataFrame] | None = None,
-                 event_adjust: Callable[[object], pd.Series] | None = None) -> dict[str, pd.DataFrame]:
+                 event_adjust: Callable[[object], pd.Series] | None = None,
+                 beta_event: float | None = None) -> dict[str, pd.DataFrame]:
     """Simulations for every parsed draw: backtests for finished events (strengths as of the start date, from
     strength_history() built lazily), predictions for the others (current strengths; live if matches were played).
 
@@ -100,7 +101,9 @@ def draw_outputs(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, current:
     previous: the earlier output of the same model version; a finished event found there is reused as it is (a
     backtest only changes with the model), so a daily refresh does not simulate the past again.
     event_adjust: for a running event (a calendar row), each player's strength change from the form at this event
-    (player_key -> log-odds); the rest of the draw is simulated with it.
+    (player_key -> log-odds); the rest of the draw is simulated with it. beta_event: its weight per average point;
+    with it a running event's matches also get form_a / form_b (the form in average points, shrunk as in the model)
+    and p_a_pi (the chance from the PIs alone).
     """
     history = None
     collected = {"predictions": [], "draw_matches": [], "bt_matches": [], "bt_summary": []}
@@ -155,18 +158,26 @@ def draw_outputs(cal: pd.DataFrame, draws: dict, players: pd.DataFrame, current:
         predictions.append(sim.assign(mode=mode, as_of=as_of, **meta))
 
         s = dict(zip(slots.player_name, slots.strength))
+        base = dict(zip(slots.player_name, slots.base_strength))
+        with_form = mode == "live" and bool(beta_event)
         for r, rnd in enumerate(draw.rounds):
             for m in rnd.matches:
-                p_a = None
+                p_a = p_pi = f_a = f_b = None
                 if m.player_a in s and m.player_b in s:
                     p_a = match_probability(1 / (1 + np.exp(-(s[m.player_a] - s[m.player_b]))),
                                             rnd.first_to or 6, rnd.unit or "legs")
+                    if with_form:
+                        p_pi = match_probability(1 / (1 + np.exp(-(base[m.player_a] - base[m.player_b]))),
+                                                 rnd.first_to or 6, rnd.unit or "legs")
+                        f_a = (s[m.player_a] - base[m.player_a]) / beta_event
+                        f_b = (s[m.player_b] - base[m.player_b]) / beta_event
                 draw_matches.append({**meta, "mode": mode, "round_order": r + 1, "round_name": rnd.name,
                                      "first_to": rnd.first_to, "unit": rnd.unit, "slot": m.slot,
                                      "player_a": m.player_a, "player_b": m.player_b, "seed_a": m.seed_a,
                                      "seed_b": m.seed_b, "score_a": m.score_a, "score_b": m.score_b,
                                      "avg_a": m.avg_a, "avg_b": m.avg_b, "winner": m.winner,
-                                     "walkover": m.walkover, "p_a": p_a})
+                                     "walkover": m.walkover, "p_a": p_a, "p_a_pi": p_pi, "form_a": f_a,
+                                     "form_b": f_b})
         if finished:
             bt = tournament.backtest_matches(draw, slots)
             bt_matches.append(bt.assign(**meta))
@@ -299,7 +310,8 @@ def stale_events(new: pd.DataFrame, old: pd.DataFrame | None) -> set[str]:
 
 def prematch_chances(new: pd.DataFrame, old: pd.DataFrame | None, old_predictions: pd.DataFrame | None = None,
                      player_matches: pd.DataFrame | None = None, cal: pd.DataFrame | None = None,
-                     beta_event: float | None = None, replay: dict[str, pd.DataFrame] | None = None) -> pd.DataFrame:
+                     beta_event: float | None = None, replay: dict[str, pd.DataFrame] | None = None,
+                     current: pd.DataFrame | None = None) -> pd.DataFrame:
     """Every played match of a running event shows its chance from before it was played; recomputed from today's
     PI it would already include its own result.
 
@@ -311,6 +323,11 @@ def prematch_chances(new: pd.DataFrame, old: pd.DataFrame | None, old_prediction
       same day included. Without those, the previous refresh's strengths as they were.
     - Stored by an older draw logic (a fixed error): neither is kept; the match is replayed round by round from the
       strengths at the event's start (`replay`, see replay_strengths) plus the form from the earlier matches.
+
+    With the chance go form_a / form_b (each player's form before the match, in average points, shrunk) and p_a_pi
+    (the chance from the strengths without the form). A kept chance keeps them; one stored without them gets them
+    once: the form from the player's earlier matches against today's level (`current`: this refresh's
+    predictions, player_name and form_level), p_a_pi worked back from the kept chance.
     """
     if "draw_logic" in getattr(old, "columns", []):
         old = old[old["draw_logic"] == DRAW_LOGIC]
@@ -319,21 +336,26 @@ def prematch_chances(new: pd.DataFrame, old: pd.DataFrame | None, old_prediction
     if new.empty or ((old is None or old.empty or "p_a" not in old.columns) and not replay):
         return new
     out = new.copy()
+    for col in FORM_COLUMNS:
+        out[col] = out[col].astype(float) if col in out.columns else np.nan
     played = (out["mode"] == "live") & out["winner"].map(lambda w: isinstance(w, str) and bool(w.strip()))
     keep = pd.Series(False, index=out.index)
     if old is not None and not old.empty and "p_a" in old.columns:
         keys = ["wiki_title", "round_order", "slot", "player_a", "player_b"]
+        stored = ["p_a"] + [c for c in FORM_COLUMNS if c in old.columns]
         prev = (old[old["mode"].isin(["live", "pre-tournament"]) & old["p_a"].notna()]
                 .sort_values("mode")  # 'live' before 'pre-tournament': the later value wins
-                .drop_duplicates(keys)[keys + ["p_a"]].rename(columns={"p_a": "_p_before"}))
-        before = out[keys].merge(prev, on=keys, how="left")["_p_before"].set_axis(out.index)
-        keep = played & before.notna()
-        out.loc[keep, "p_a"] = before[keep]
+                .drop_duplicates(keys)[keys + stored])
+        before = out[keys].merge(prev, on=keys, how="left").set_axis(out.index)
+        keep = played & before["p_a"].notna()
+        for col in FORM_COLUMNS:  # stored without them (before 22 Dec 2026): filled in below
+            out.loc[keep, col] = before.loc[keep, col].astype(float) if col in before.columns else np.nan
+        out.loc[keep, "p_a"] = before.loc[keep, "p_a"]
 
     missing = played & ~keep
     has_old = old_predictions is not None and not old_predictions.empty
     if not missing.any() or not (has_old or replay):
-        return out
+        return _fill_form(out, played, player_matches, cal, beta_event, current)
     op = (old_predictions[old_predictions["mode"].isin(["live", "pre-tournament"])] if has_old
           else pd.DataFrame(columns=["wiki_title", "player_name"]))
     starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"]))) if cal is not None else {}
@@ -358,7 +380,53 @@ def prematch_chances(new: pd.DataFrame, old: pd.DataFrame | None, old_prediction
                               level[m["player_b"]])
             if f_a is not None and f_b is not None:
                 s_a, s_b = a["base_strength"] + beta_event * f_a, b["base_strength"] + beta_event * f_b
+                fmt = (int(m["first_to"]) if pd.notna(m["first_to"]) else 6,
+                       m["unit"] if isinstance(m["unit"], str) else "legs")
+                out.loc[i, ["form_a", "form_b"]] = [f_a, f_b]
+                out.loc[i, "p_a_pi"] = match_probability(
+                    1 / (1 + np.exp(-(a["base_strength"] - b["base_strength"]))), *fmt)
         out.loc[i, "p_a"] = match_probability(1 / (1 + np.exp(-(s_a - s_b))),
                                               int(m["first_to"]) if pd.notna(m["first_to"]) else 6,
                                               m["unit"] if isinstance(m["unit"], str) else "legs")
+    return _fill_form(out, played, player_matches, cal, beta_event, current)
+
+
+FORM_COLUMNS = ["p_a_pi", "form_a", "form_b"]
+
+
+def _fill_form(out: pd.DataFrame, played: pd.Series, player_matches: pd.DataFrame | None, cal: pd.DataFrame | None,
+               beta_event: float | None, current: pd.DataFrame | None) -> pd.DataFrame:
+    """Played matches of a running event whose chance was stored without the form: the form from each player's earlier
+    matches of the event against today's level, and the chance without it worked back from the stored chance (so the
+    two always add up to the chance shown)."""
+    todo = played & out["p_a_pi"].isna() & out["p_a"].notna()
+    if not todo.any() or not beta_event or player_matches is None or cal is None or current is None or current.empty:
+        return out
+    cur = current[current["mode"] == "live"].drop_duplicates(["wiki_title", "player_name"]).set_index(
+        ["wiki_title", "player_name"])
+    starts = dict(zip(cal["wiki_title"], pd.to_datetime(cal["start_date"])))
+    for i in out.index[todo]:
+        m = out.loc[i]
+        ka, kb = (m["wiki_title"], m["player_a"]), (m["wiki_title"], m["player_b"])
+        if ka not in cur.index or kb not in cur.index or m["wiki_title"] not in starts:
+            continue
+        a, b = cur.loc[ka], cur.loc[kb]
+        if pd.isna(a["player_key"]) or pd.isna(b["player_key"]):
+            continue
+        f_a = form_before(player_matches, a["player_key"], b["player_key"], m["tournament_key"],
+                          starts[m["wiki_title"]], a.get("form_level"))
+        f_b = form_before(player_matches, b["player_key"], a["player_key"], m["tournament_key"],
+                          starts[m["wiki_title"]], b.get("form_level"))
+        # a player without a usual level (outside the top 150) has no form in the model: 0
+        f_a = 0.0 if f_a is None and pd.isna(a.get("form_level")) else f_a
+        f_b = 0.0 if f_b is None and pd.isna(b.get("form_level")) else f_b
+        if f_a is None or f_b is None:  # e.g. a walkover: not in the data
+            continue
+        first_to = int(m["first_to"]) if pd.notna(m["first_to"]) else 6
+        unit = m["unit"] if isinstance(m["unit"], str) else "legs"
+        table = tournament._format_table(first_to, unit)
+        typical = float(np.interp(m["p_a"], table, tournament._GRID))  # the format's chance back to a typical match
+        diff = np.log(typical / (1 - typical)) - beta_event * (f_a - f_b)
+        out.loc[i, ["form_a", "form_b"]] = [f_a, f_b]
+        out.loc[i, "p_a_pi"] = match_probability(1 / (1 + np.exp(-diff)), first_to, unit)
     return out

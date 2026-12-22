@@ -119,7 +119,7 @@ def strength_history():
 outputs = overview.draw_outputs(
     cal, draws, players, current, elo_latest,
     strength_history=strength_history,
-    today=today, previous=previous, event_adjust=event_adjust)
+    today=today, previous=previous, event_adjust=event_adjust, beta_event=beta_event)
 # A played match keeps its chance from before it was played (today's PI already includes its result).
 # A match decided between two refreshes (several rounds in one day): the previous refresh's strengths plus the
 # form from all the player's earlier matches of the event.
@@ -132,7 +132,8 @@ if "tournament_draw_matches" in outputs and spark.catalog.tableExists("darts_gol
     replay = overview.replay_strengths(cal, draws, players, strength_history(), stale) if stale else None
     print("replayed round by round:", sorted(stale) or "none")
     outputs["tournament_draw_matches"] = overview.prematch_chances(
-        outputs["tournament_draw_matches"], old_draw_matches, old_predictions, player_matches, cal, beta_event, replay)
+        outputs["tournament_draw_matches"], old_draw_matches, old_predictions, player_matches, cal, beta_event, replay,
+        current=outputs.get("tournament_predictions"))
 # Both players' Order of Merit rank before the event: the app compares the model's picks with the ranking's.
 if "tournament_draw_matches" in outputs:
     outputs["tournament_draw_matches"] = overview.add_oom_ranks(outputs["tournament_draw_matches"], cal, rankings, players)

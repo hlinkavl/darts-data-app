@@ -754,7 +754,35 @@ def _match_card(m, photos: dict, est: dict | None = None) -> str:
                   f"<div style='flex:1;background:{ui.SERIES[1]}'></div></div>")
     return (f"<div style='border:1px solid {ui.GRID};border-radius:10px;padding:8px 10px;background:#20201f'>"
             + row(m.player_a, m.seed_a, m.score_a, p, ui.SERIES[0])
-            + row(m.player_b, m.seed_b, m.score_b, 1 - p if p is not None else None, ui.SERIES[1]) + chance + "</div>")
+            + row(m.player_b, m.seed_b, m.score_b, 1 - p if p is not None else None, ui.SERIES[1]) + chance
+            + _form_lines(m, p) + "</div>")
+
+
+FORM_SHOWN = 0.05  # average points: below this the form changed nothing worth a line
+
+
+def _has_form(m) -> bool:
+    """A running event's match where the form at this event moved the chance (the card shows how much)."""
+    f_a, f_b, p_pi = (getattr(m, c, None) for c in ("form_a", "form_b", "p_a_pi"))
+    return (pd.notna(p_pi) and pd.notna(f_a) and pd.notna(f_b) and pd.notna(m.p_a)
+            and max(abs(float(f_a)), abs(float(f_b))) >= FORM_SHOWN)
+
+
+def _form_lines(m, p) -> str:
+    """Under the bar: each player's form at this event (average points above or below the usual level, shrunk as in
+    the model) and the first player's chance from the PIs alone next to the one with the form."""
+    if not _has_form(m):
+        return ""
+    def one(name, f):
+        f = float(f)
+        color = ui.WIN if f >= FORM_SHOWN else (ui.LOSS if f <= -FORM_SHOWN else ui.TEXT_2)
+        shown = f"{f:+.1f}" if abs(f) >= FORM_SHOWN else "0.0"  # no "-0.0"
+        return f"{escape(_name(name).split(' ', 1)[-1])} <b style='color:{color}'>{shown}</b>"
+    surname = escape(_name(m.player_a).split(" ", 1)[-1])
+    return (f"<div style='margin-top:6px;font-size:0.78em;color:{ui.TEXT_2};line-height:1.45'>"
+            f"<div>Form here: {one(m.player_a, m.form_a)} · {one(m.player_b, m.form_b)}</div>"
+            f"<div>{surname}: PI alone {ui.pct(float(m.p_a_pi))} → with form <b style='color:{ui.TEXT}'>"
+            f"{ui.pct(p)}</b></div></div>")
 
 
 def _upcoming_info() -> dict:
@@ -840,9 +868,13 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos, est) for m in group)}</div>",
                     unsafe_allow_html=True)
         shown_est = any(_name(x) in (est or {}) for m in group for x in (m.player_a, m.player_b))
+        shown_form = any(_has_form(m) for m in group)
         st.caption("Chances in this round's format. The ring around each photo shows the player's colour in the bar."
                    + (" est. PI: a player without a PI of their own (outside the top 150 or too few major matches), "
-                      "estimated from their Elo rating at PDC events; see Methodology." if shown_est else ""))
+                      "estimated from their Elo rating at PDC events; see Methodology." if shown_est else "")
+                   + (" Form here: the player's 3-dart average in their earlier matches of this event against their "
+                      "usual level, in average points; one match counts a third, two a half (see Methodology)."
+                      if shown_form else ""))
     else:
         if facts_html:
             st.markdown(facts_html.replace("flex-end", "flex-start"), unsafe_allow_html=True)

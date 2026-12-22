@@ -279,3 +279,36 @@ def test_chances_of_an_older_draw_logic_are_replayed_from_the_start():
     assert abs(out[(1, 0)] - p(0.5)) < 1e-12 and abs(out[(1, 1)] - p(1.2)) < 1e-12   # no earlier match: no form
     s = (0.5 + 0.1 * (110 - 95) / 3) - (0.2 + 0.1 * (100 - 95) / 3)
     assert abs(out[(2, 0)] - p(s)) < 1e-12
+
+
+def test_a_kept_chance_gets_its_form_and_the_chance_without_it():
+    """A played match stored before the form columns existed keeps its chance; it gets the form from the earlier
+    matches of the event and the chance without the form, worked back so that the two add up to the kept chance."""
+    from analytics import overview
+    from analytics.formats import match_probability
+    meta = {"wiki_title": "WC", "tournament_key": 1, "mode": "live", "first_to": 3, "unit": "sets"}
+    new = pd.DataFrame([{**meta, "round_order": 1, "slot": 0, "player_a": "A", "player_b": "C", "winner": "A", "p_a": 0.9},
+                        {**meta, "round_order": 1, "slot": 1, "player_a": "B", "player_b": "D", "winner": "B", "p_a": 0.9},
+                        {**meta, "round_order": 2, "slot": 0, "player_a": "A", "player_b": "B", "winner": "A", "p_a": 0.9}])
+    old = new.assign(p_a=[0.8, 0.7, 0.47], draw_logic=overview.DRAW_LOGIC)
+    day = pd.Timestamp("2026-12-11")
+    pm = pd.DataFrame({"match_key": [1, 2, 3, 3], "player_key": [1, 2, 1, 2], "opponent_key": [3, 4, 2, 1],
+                       "tournament_key": 1, "match_date": [day, day, day + pd.Timedelta(days=3), day + pd.Timedelta(days=3)],
+                       "round": ["First round", "First round", "Second round", "Second round"],
+                       "points": [253.5, 300.3, 300.9, 282.0], "darts": [9.0] * 4})  # averages 84.5, 100.1, 100.3, 94.0
+    cal = pd.DataFrame({"wiki_title": ["WC"], "start_date": [day]})
+    current = pd.DataFrame({"wiki_title": "WC", "mode": "live", "player_name": ["A", "B", "C", "D"],
+                            "player_key": [1, 2, 3, 4], "form_level": [95.6, 94.8, np.nan, np.nan]})
+    out = overview.prematch_chances(new, old, None, pm, cal, 0.0855, current=current).set_index(["round_order", "slot"])
+    r2 = out.loc[(2, 0)]
+    assert r2["p_a"] == 0.47                                             # the kept chance does not move
+    assert abs(r2["form_a"] - (84.5 - 95.6) / 3) < 1e-9 and abs(r2["form_b"] - (100.1 - 94.8) / 3) < 1e-9
+    assert r2["p_a_pi"] > 0.55                                           # without the form A was the favourite
+    # PI alone plus the form gives back the kept chance
+    from analytics import tournament
+    t = tournament._format_table(3, "sets")
+    pi_typ = float(np.interp(r2["p_a_pi"], t, tournament._GRID))
+    s = np.log(pi_typ / (1 - pi_typ)) + 0.0855 * (r2["form_a"] - r2["form_b"])
+    assert abs(match_probability(1 / (1 + np.exp(-s)), 3, "sets") - 0.47) < 1e-3
+    r1 = out.loc[(1, 0)]                                                 # nothing before it; C outside the top 150
+    assert r1["form_a"] == 0 and r1["form_b"] == 0 and abs(r1["p_a_pi"] - r1["p_a"]) < 1e-3
