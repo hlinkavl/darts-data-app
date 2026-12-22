@@ -837,12 +837,14 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
         shown = [m for m in shown if pick in (_name(m.player_a), _name(m.player_b))]
     days = sorted({pd.Timestamp(u.start_time).normalize() for m in shown
                    if (u := info.get(frozenset((_name(m.player_a), _name(m.player_b))))) is not None})
-    # The round's key facts with an icon each (when, the format): how far it is, is in the round picker already.
+    # The round's key facts with an icon each (when, the format), on one line under the pickers: they describe the
+    # round picked above; how far it is, is in the round picker already.
     facts = ([f"🗓️ {', '.join(f'{d:%a %d %b}' for d in days)}"] if days else []) \
         + ([f"🎯 First to {int(r.first_to)} {r.unit}"] if pd.notna(r.first_to) else [])
-    facts_html = ("<div class='mc-facts' style='display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px 18px'>"
-                  + "".join(f"<span style='color:{ui.TEXT};font-size:0.9em;font-weight:600;white-space:nowrap'>"
-                            f"{escape(f)}</span>" for f in facts) + "</div>") if facts else ""
+    if facts:
+        st.markdown("<div class='mc-facts' style='display:flex;flex-wrap:wrap;gap:4px 18px;margin:-6px 0 10px'>"
+                    + "".join(f"<span style='color:{ui.TEXT};font-size:0.9em;font-weight:600;white-space:nowrap'>"
+                              f"{escape(f)}</span>" for f in facts) + "</div>", unsafe_allow_html=True)
     if shown:  # early rounds: narrow cards, three or more per row; the last rounds: two per row; phones: one
         grid = "mc-grid-2" if len(rnd) <= 4 else "mc-grid"
         # Two groups behind a switch (as Rank by on Rankings): the matches still to play, the next one first, and the
@@ -854,25 +856,21 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                        key=lambda m: (pd.Timestamp(start[id(m)]) if start[id(m)] is not None and pd.notna(start[id(m)])
                                       else pd.Timestamp.max, m.slot))
         group = open_ or played
-        # One row under the pickers: the switches on the left, the round's facts on the right (stacked on a phone).
+        # The switches side by side on the left (they wrap on a phone): which matches, and the chances' basis.
         has_form = any(_has_form(m) for m in shown)
-        if has_form:
-            c_view, c_chance, c_facts = st.columns([3, 2, 2], vertical_alignment="center")
-        else:
-            (c_view, c_facts), c_chance = st.columns([3, 2], vertical_alignment="center"), None
+        switches = (st.container(horizontal=True, vertical_alignment="center", gap="medium")
+                    if (open_ and played) or has_form else None)
         if open_ and played:
             counts = {"open": len(open_), "played": len(played)}
             names = {"open": "Still to play", "played": "Played"}
-            view = c_view.segmented_control("Matches", list(counts), default="open", label_visibility="collapsed",
-                                            format_func=lambda k: f"{names[k]} · {counts[k]}",
-                                            key=f"draw_view_{event_key}_{r.round_order}") or "open"
+            view = switches.segmented_control("Matches", list(counts), default="open", label_visibility="collapsed",
+                                              format_func=lambda k: f"{names[k]} · {counts[k]}",
+                                              key=f"draw_view_{event_key}_{r.round_order}") or "open"
             group = open_ if view == "open" else played
         pi_alone = False
         if has_form:  # the chances with the form at this event (as the model plays them) or from the PIs alone;
             # an on/off switch, so it does not read as a second filter next to the matches' switch
-            pi_alone = c_chance.toggle("Chances from PI alone", key=f"draw_chance_{event_key}")
-        if facts_html:
-            c_facts.markdown(facts_html, unsafe_allow_html=True)
+            pi_alone = switches.toggle("Chances from PI alone", key=f"draw_chance_{event_key}")
         st.markdown(f"<div class='{grid}'>{''.join(_match_card(m, photos, est, pi_alone) for m in group)}</div>",
                     unsafe_allow_html=True)
         shown_est = any(_name(x) in (est or {}) for m in group for x in (m.player_a, m.player_b))
@@ -885,8 +883,6 @@ def _match_details(matches: pd.DataFrame, photos: dict, event_key: str, info: di
                       if shown_form else "")
                    + (" PI alone: the chances without the form, from the two PIs only." if pi_alone else ""))
     else:
-        if facts_html:
-            st.markdown(facts_html.replace("flex-end", "flex-start"), unsafe_allow_html=True)
         st.caption("The players of this round are not known yet; the road to the final below shows who is most likely.")
 
 

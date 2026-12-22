@@ -290,7 +290,7 @@ button[data-variant="segmented_control"][data-selected="true"] p {{font-weight:7
   .tc-split-row {{grid-template-columns:4.6em minmax(0,1fr) auto;grid-template-areas:"tag txt go";align-items:baseline;
                  gap:5px 8px;padding:10px 12px}}
   .tc-foot {{margin:0 -13px -12px;padding:9px 13px;gap:4px 16px}}
-  .mc-facts {{justify-content:flex-start !important;gap:4px 16px !important;margin:-4px 0 8px}}
+  .mc-facts {{gap:4px 16px !important}}
   .ph-photo img, .ph-photo > span {{width:76px !important;height:76px !important}}
   .ph-name {{flex:1 1 0 !important;min-width:0 !important;padding-right:0 !important}}
   .ph-name .big {{font-size:1.5em !important}}
