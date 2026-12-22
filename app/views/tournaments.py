@@ -103,7 +103,7 @@ def _events(preds: pd.DataFrame, cal: pd.DataFrame) -> list[dict]:
             surname = winner.split(" ", 1)[-1] if winner else None  # short: the label fits a phone
             label = f"✅ {name}" + (f" · {surname}" if surname else "") + f"  |  {_short_dates(dates)}"
         elif mode == "live" or status == "in progress":
-            label = f"🔴 {name} · live  |  {_short_dates(dates)}"
+            label = f"🔴 {name}  |  {_short_dates(dates)}"  # the slot after the name is the winner's, none yet
         else:
             label = f"🗓️ {name}  |  {_short_dates(dates)}"
         out.append({"title": title, "mode": mode, "label": label, "name": name, "dates": dates, "start": start,
